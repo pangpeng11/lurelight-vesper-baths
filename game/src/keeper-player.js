@@ -1,12 +1,8 @@
 // keeper-player.js — First-person keeper controls, lamp battery/crank, sanity, flares & interactions.
-// Manages movement, crouch/sprint acoustics, flare throw physics, breaker restoration and lift escape.
-
 import { POOL_KINDS, updateLampPool, spawnFlarePool, emitNoiseEvent, isPositionInFixedLight } from './light-pools.js';
-
 const { sin, cos, min, max, abs, hypot } = Math;
 const WHISPERS = ['DO NOT SHINE IT BEHIND YOU', 'THE WATER REMEMBERS THE LAMP', 'CRANK AGAIN AND IT WILL COME', 'WALK DARK PAST THE ARCH', 'THE BREAKERS ARE WRONG'];
 const dist2 = (a, b) => hypot(a.x - b.x, a.z - b.z);
-
 export function createKeeperPlayer(nightConfig, ledgerStore, spawn) {
   const eq = new Set(ledgerStore.equippedUpgrades || []), hid = nightConfig.haunting.id;
   const maxBattery = hid === 'short_battery' ? 65 : 100, maxFlares = max(1, (hid === 'double_flares' ? 6 : 3) - (eq.has('long_flares') ? 1 : 0));
@@ -20,7 +16,6 @@ export function createKeeperPlayer(nightConfig, ledgerStore, spawn) {
     stats: { routeTrail: [], elapsedSec: 0, breakersRestored: 0, breakersTotal: nightConfig.wing.breakers, mothsCollected: 0, mothsTotal: nightConfig.wing.moths, closestApproachM: 99, poolsUsedAsBait: 0, flaresThrown: 0, cranksUsed: 0, damageTaken: 0 },
   };
 }
-
 export function createInputController(canvas, cb) {
   const keys = new Set(), state = { keys, lookDx: 0, lookDy: 0, pointerLocked: false, dragging: false, lastX: 0, lastY: 0 };
   const onKeyDown = (e) => {
@@ -45,7 +40,6 @@ export function createInputController(canvas, cb) {
   evs.forEach(([n, fn]) => window.addEventListener(n, fn)); document.addEventListener('pointerlockchange', onLock);
   return { state, dispose() { evs.forEach(([n, fn]) => window.removeEventListener(n, fn)); document.removeEventListener('pointerlockchange', onLock); } };
 }
-
 export function throwFlare(p, registry, cfg, audio) {
   if (p.dead || p.escaped || p.flares <= 0 || p.flareCooldown > 0) return false;
   p.flares -= 1; p.flareCooldown = 0.55; p.stats.flaresThrown += 1; p.stats.routeTrail.push('FLARE DECOY');
@@ -56,7 +50,6 @@ export function throwFlare(p, registry, cfg, audio) {
   p.activeFlares.push({ poolId: pool.id, x: sx, y: sy, z: sz, vx: dx * 10.5, vy: dy * 10.5, vz: dz * 10.5, landed: false });
   emitNoiseEvent(registry, sx, sz, 9, 0.45, 'A FLARE STRIKE', true); audio?.playFlareThrow(); return true;
 }
-
 export function triggerInteraction(p, baths, registry, cfg, audio, onEscape) {
   if (p.dead || p.escaped) return false;
   if (baths.lift.unlocked && dist2(p, baths.lift) < 2.9) { p.escaped = true; p.stats.routeTrail.push('SERVICE LIFT'); audio?.playLiftEscape(); onEscape?.(); return true; }
@@ -78,16 +71,13 @@ export function triggerInteraction(p, baths, registry, cfg, audio, onEscape) {
   for (const m of baths.moths) if (!m.collected && dist2(p, m) < 2.2) { m.collected = true; p.stats.mothsCollected += 1; audio?.playMothChime(); return true; }
   return false;
 }
-
 export function stepPlayer(p, inp, dt, baths, registry, keeper, cfg, audio, cb) {
   if (p.dead || p.escaped) return;
   const st = p.stats, hid = cfg.haunting.id, lens = cfg.lens, has = (k) => inp.keys.has(k);
   st.elapsedSec += dt; p.flareCooldown = max(0, p.flareCooldown - dt); p.shockCooldown = max(0, p.shockCooldown - dt); p.damageFlash = max(0, p.damageFlash - dt * 1.9);
-
   p.yaw -= inp.lookDx * 0.0023 - ((has('ArrowLeft') ? 1 : 0) - (has('ArrowRight') ? 1 : 0)) * 2 * dt;
   p.pitch = max(-1.12, min(1.05, p.pitch - inp.lookDy * 0.0021 + ((has('ArrowUp') ? 1 : 0) - (has('ArrowDown') ? 1 : 0)) * 1.4 * dt));
   inp.lookDx = inp.lookDy = 0;
-
   const fwd = (has('KeyW') ? 1 : 0) - (has('KeyS') ? 1 : 0), strafe = (has('KeyD') ? 1 : 0) - (has('KeyA') ? 1 : 0), moving = fwd !== 0 || strafe !== 0;
   p.sprinting = moving && !p.crouching && (has('ShiftLeft') || has('ShiftRight'));
   const { gx, gz } = baths.worldToGrid(p.x, p.z), tile = baths.getTile(gx, gz), inWater = tile === 1 || tile === 4, onGlass = tile === 5;
@@ -95,7 +85,6 @@ export function stepPlayer(p, inp, dt, baths, registry, keeper, cfg, audio, cb) 
   if (inWater) speed *= cfg.flood.speedMult;
   if (p.sprinting && p.upgrades.has('steadier_hand')) speed *= 0.88;
   if (p.cranking) speed *= 0.55;
-
   if (moving) {
     const len = hypot(fwd, strafe) || 1, res = baths.resolveCircle(p.x + (-sin(p.yaw) * (fwd / len) + cos(p.yaw) * (strafe / len)) * speed * dt, p.z + (-cos(p.yaw) * (fwd / len) - sin(p.yaw) * (strafe / len)) * speed * dt, 0.4);
     p.x = res.x; p.z = res.z; p.bobPhase += dt * (p.sprinting ? 11.5 : p.crouching ? 5.2 : 7.8);
@@ -107,7 +96,6 @@ export function stepPlayer(p, inp, dt, baths, registry, keeper, cfg, audio, cb) 
     }
   }
   p.y += ((p.crouching ? 1.12 : 1.68) - p.y) * min(1, dt * 10);
-
   p.cranking = has('KeyR');
   if (p.cranking && p.battery < p.maxBattery - 0.01) {
     const silent = hid === 'silent_crank';
@@ -115,14 +103,12 @@ export function stepPlayer(p, inp, dt, baths, registry, keeper, cfg, audio, cb) 
     p.crankAngle += dt * 12; if (silent) p.sanity = max(0, p.sanity - 4.2 * dt);
     if ((p.crankSoundTimer -= dt) <= 0) { p.crankSoundTimer = 0.42; st.cranksUsed += 1; if (!silent) emitNoiseEvent(registry, p.x, p.z, p.upgrades.has('muffled_crank') ? 10.5 : 19.5, 1.08, 'THE CRANK', true); audio?.playCrankTick(silent); }
   }
-
   if (p.lampOn) { p.battery = max(0, p.battery - 2.65 * lens.batteryMult * dt); if (p.battery <= 0.01) { p.lampOn = false; audio?.playLampClick(false); } }
   const dx = -sin(p.yaw) * cos(p.pitch), dy = sin(p.pitch), dz = -cos(p.yaw) * cos(p.pitch);
   p.lampHit = baths.castLampRay(p.x, p.y - 0.08, p.z, dx, dy, dz, lens.throwDist * (hid === 'moth_swarm' ? 0.75 : 1));
   const lf = p.battery < 16 ? (0.45 + 0.55 * abs(sin(st.elapsedSec * 21))) : 1, cs = lens.id === 'cracked' && sin(st.elapsedSec * 9.3) > 0.92 ? 0.35 : 1;
   const bright = p.lampOn && p.battery > 0 ? 1.38 * lens.attraction * lf * cs : 0;
   updateLampPool(registry, p.lampHit, bright, lens.poolRadius * (hid === 'moth_swarm' ? 1.25 : 1), lens.color, p.lampOn && bright > 0.05);
-
   for (let i = p.activeFlares.length - 1; i >= 0; i--) {
     const fl = p.activeFlares[i], pool = registry.pools.find((x) => x.id === fl.poolId);
     if (!pool) { p.activeFlares.splice(i, 1); continue; }
@@ -135,16 +121,13 @@ export function stepPlayer(p, inp, dt, baths, registry, keeper, cfg, audio, cb) 
       pool.x = fl.x; pool.y = fl.y; pool.z = fl.z;
     }
   }
-
   for (const v of baths.valves) v.cooldown = max(0, v.cooldown - dt);
   for (const m of baths.moths) if (!m.collected && dist2(p, m) < 1.35) { m.collected = true; st.mothsCollected += 1; audio?.playMothChime(); }
-
   if ((tile === 4 || (inWater && baths.liveTiles.some((lt) => dist2(p, lt) <= cfg.flood.shockRadius))) && p.shockCooldown <= 0) {
     const dmg = p.upgrades.has('insulated_boots') ? 9 : 20; p.composure = max(0, p.composure - dmg); st.damageTaken += dmg; p.shockCooldown = 1.05; p.damageFlash = 0.85; audio?.playElectricShock();
     if (p.composure <= 0) { p.dead = true; p.causeOfDeath = 'SHOCKED IN LIVE FLOODWATER'; cb?.onDeath?.(p.causeOfDeath); return; }
   }
   if (hid === 'counting_bells' && (p.bellTimer -= dt) <= 0) { p.bellTimer = 16; const pt = baths.pickPatrolPoint(p.x, p.z); emitNoiseEvent(registry, pt.x, pt.z, 34, 1.5, 'THE COUNTING BELL', false); audio?.playBellToll(); }
-
   const fixedLight = isPositionInFixedLight(registry, p.x, p.z), dk = dist2(p, keeper), thin = hid === 'thin_sanity' ? 1.55 : 1, steady = p.upgrades.has('steadier_hand') ? 0.7 : 1;
   const lured = !p.lampOn && (keeper.state === 'SEARCH_LAST_POOL' || (keeper.state === 'STALK_POOL' && keeper.targetPoolKind === 'flare'));
   if (fixedLight) p.sanity = min(100, p.sanity + (hid === 'ember_emergency' ? 2.4 : 5.4) * dt);
@@ -155,7 +138,6 @@ export function stepPlayer(p, inp, dt, baths, registry, keeper, cfg, audio, cb) 
   if ((p.whisperTimer -= dt) <= 0 && p.sanity < (hid === 'thin_sanity' ? 68 : 48)) { p.activeWhisper = p.mirroredSigns ? 'THE NUMBERS READ BACKWARDS' : WHISPERS[Math.floor(st.elapsedSec) % WHISPERS.length]; p.whisperTimer = 6.5; }
   else if (p.whisperTimer < 3.6) p.activeWhisper = '';
   if (p.sanity <= 0) { p.dead = true; p.causeOfDeath = 'LOST TO THE DARK'; cb?.onDeath?.(p.causeOfDeath); return; }
-
   p.interactTarget = null;
   if (baths.lift.unlocked && dist2(p, baths.lift) < 2.9) { p.interactTarget = 'lift'; p.promptText = '[E] BOARD SERVICE LIFT — ESCAPE TO DAWN'; return; }
   const nearBr = baths.breakers.find((b) => !b.restored && dist2(p, b) < 2.6), nearV = baths.valves.find((v) => v.cooldown <= 0 && dist2(p, v) < 2.5);

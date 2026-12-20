@@ -37,8 +37,6 @@ export function createDreadAudio() {
     if (dist < 13 && (heartT -= dt) <= 0) { const p = Math.max(0, Math.min(1, 1 - dist / 13)), v = 0.14 + p * 0.34; heartT = 0.95 - p * 0.56; tone(68, 36, 0.11, v); later(() => tone(56, 30, 0.14, v * 0.72), 135); }
     if (nearLight && (fltT -= dt) <= 0) { fltT = 0.28 + Math.random() * 0.35; noise(0.07, 2600, 3.2, 0.035); }
   }
-  // Pause/ledger/death/escape: the room tone ducks under the card and any
-  // delayed chime still in flight is cancelled instead of firing over it.
   function setDucked(ducked) {
     if (ducked) { timers.forEach(clearTimeout); timers.length = 0; }
     if (!ready || !ctx) return;

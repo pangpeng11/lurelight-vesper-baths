@@ -1,7 +1,4 @@
 // light-pools.js — Central registry of every light pool and acoustic event in Vesper Baths.
-// Lamp spot, thrown flares, emergency bulbs, sparking/restored breakers and lift lamp register pools
-// scored by brightness over distance so the Poolkeeper hunts the brightest light, not the player.
-
 export const POOL_KINDS = Object.freeze({ LAMP_SPOT: 'lamp_spot', FLARE: 'flare', EMERGENCY: 'emergency', BREAKER_SPARK: 'breaker_spark', BREAKER_RESTORED: 'breaker_restored', LIFT_LAMP: 'lift_lamp' });
 const K = POOL_KINDS;
 export const createLightPoolRegistry = () => ({ nextId: 1, pools: [], noises: [], lampPoolId: null, clock: 0 });
@@ -19,7 +16,6 @@ export function emitNoiseEvent(reg, x, z, radius, strength, label, fromPlayer = 
   const n = { id: `noise_${reg.nextId++}`, x, z, radius, strength, label, fromPlayer, ttl: 2.4, maxTtl: 2.4 };
   reg.noises.push(n); return n;
 }
-
 export function stepPoolsAndNoise(registry, dt, haunting) {
   const step = Math.max(0, Number(dt) || 0);
   const t = (registry.clock += step);
@@ -40,11 +36,7 @@ export function stepPoolsAndNoise(registry, dt, haunting) {
     if ((registry.noises[i].ttl -= step) <= 0) registry.noises.splice(i, 1);
   }
 }
-
-// Fixed pools are local anchors, not wing-wide beacons: a sparking breaker only
-// pulls from its own room, so a dead lamp pool can really be searched in the dark.
 const POOL_RANGE_CAP = { breaker_spark: 8.5, emergency: 13, breaker_restored: 12, lift_lamp: 20 };
-
 export function scorePoolAttraction(pool, fromX, fromZ, temp, haunting, discount = 1) {
   if (!pool.active) return 0;
   const bright = pool.effectiveBrightness ?? pool.brightness;
@@ -52,7 +44,6 @@ export function scorePoolAttraction(pool, fromX, fromZ, temp, haunting, discount
   const dist = Math.hypot(pool.x - fromX, pool.z - fromZ);
   const cap = Math.min(temp ? temp.lightRange : 28, POOL_RANGE_CAP[pool.kind] ?? Infinity);
   if (!Number.isFinite(dist) || dist > cap) return 0;
-
   let mult = 1.0;
   if (pool.kind === POOL_KINDS.FLARE) mult = temp ? temp.flareBias : 1.35;
   else if (pool.kind === POOL_KINDS.LAMP_SPOT) mult = 1.15;
@@ -62,7 +53,6 @@ export function scorePoolAttraction(pool, fromX, fromZ, temp, haunting, discount
   else if (pool.kind === POOL_KINDS.LIFT_LAMP) mult = 1.18;
   return (bright * mult * discount * (haunting?.id === 'steam_surge' ? 0.82 : 1)) / (1 + dist * 0.14);
 }
-
 export function findBrightestPool(registry, fromX, fromZ, temp, haunting, discountFor = null) {
   let winner = null, bestScore = 0;
   for (const pool of registry.pools) {
@@ -71,7 +61,6 @@ export function findBrightestPool(registry, fromX, fromZ, temp, haunting, discou
   }
   return winner ? { pool: winner, score: bestScore } : null;
 }
-
 export function computePlayerIllumination(registry, px, pz, lampOn, lens) {
   let light = lampOn ? (lens?.id === 'moth_jar' ? 0.82 : 0.56) : 0;
   for (const p of registry.pools) {
@@ -82,7 +71,6 @@ export function computePlayerIllumination(registry, px, pz, lampOn, lens) {
   }
   return Math.min(1.5, light);
 }
-
 export function isPositionInFixedLight(registry, px, pz) {
   return registry.pools.find((p) => p.active && p.fixed && Math.hypot(p.x - px, p.z - pz) <= (p.effectiveRadius ?? p.radius) * 1.05) || null;
 }

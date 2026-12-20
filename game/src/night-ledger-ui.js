@@ -1,24 +1,17 @@
 // night-ledger-ui.js — HUD state readout, 7,776-night matrix ledger, lamp bench & run summaries.
-// Renders honest AI telemetry, parameter selectors, stamp counts, upgrade tradeoffs, pause & end screens.
-
 import { WINGS, HAUNTINGS, LAMP_LENSES, FLOOD_LEVELS, TEMPERAMENTS, BENCH_UPGRADES, MATRIX_DIMENSIONS, buildNightConfig, countEarnedStamps } from './night-matrix.js';
-
 const fmtTime = (s) => `${String(Math.floor(Math.max(0, s) / 60)).padStart(2, '0')}:${String(Math.floor(Math.max(0, s)) % 60).padStart(2, '0')}`;
 const fmtNight = (n) => `#${String(n).padStart(4, '0')} / ${MATRIX_DIMENSIONS.totalNights.toLocaleString('en-US')}`;
 const btn = (id, cls, txt) => `<button type="button" class="${cls}" id="${id}">${txt}</button>`;
 const stampsRow = (set, mb = '') => `<div class="stamp-row"${mb}>${[['escape', 'ESCAPE'], ['untouched', 'UNTOUCHED'], ['allMoths', 'ALL MOTHS']].map(([k, l]) => `<div class="stamp-pill ${set.has(k) ? 'earned' : ''}">${set.has(k) ? '★ ' : ''}${l}</div>`).join('')}</div>`;
-
 export function createNightLedgerUI(handlers) {
   const $ = (id) => document.getElementById(id);
   const screens = { cover: $('cover-overlay'), hud: $('hud-overlay'), ledger: $('ledger-overlay'), pause: $('pause-overlay'), death: $('death-overlay'), escape: $('escape-overlay') };
   const els = Object.fromEntries([['sanityVeil', 'sanity-veil'], ['damageFlash', 'damage-flash'], ['wingName', 'hud-wing-name'], ['nightMeta', 'hud-night-meta'], ['threatLine', 'hud-threat-line'], ['breakers', 'hud-breakers'], ['moths', 'hud-moths'], ['audioTag', 'hud-audio-tag'], ['crosshair', 'hud-crosshair'], ['whisper', 'hud-whisper'], ['prompt', 'hud-prompt'], ['barBattery', 'bar-battery'], ['valBattery', 'val-battery'], ['barSanity', 'bar-sanity'], ['valSanity', 'val-sanity'], ['barComposure', 'bar-composure'], ['valComposure', 'val-composure'], ['flares', 'hud-flares'], ['stance', 'hud-stance'], ['srStatus', 'sr-status'], ['crState', 'cr-state'], ['crBat', 'cr-bat'], ['crBatV', 'cr-bat-v'], ['crSan', 'cr-san'], ['crSanV', 'cr-san-v'], ['crMeta', 'cr-meta'], ['crHabits', 'cr-habits'], ['habits', 'hud-habits']].map(([k, id]) => [k, $(id)]));
-
   $('btn-enter-baths')?.addEventListener('click', () => handlers.onStartNight?.());
   $('btn-open-ledger')?.addEventListener('click', () => handlers.onOpenLedger?.());
-
   const bind = (root, map) => Object.entries(map).forEach(([sel, fn]) => root.querySelector(sel)?.addEventListener('click', fn));
   const setScreen = (mode) => Object.entries(screens).forEach(([k, el]) => el.classList.toggle('hidden', k !== (mode === 'play' ? 'hud' : mode)));
-
   const setBar = (b, v, pct) => { b.style.width = `${pct}%`; v.textContent = `${pct}%`; };
   const updateCoverReadout = (p, k) => {
     if (!els.crBat || !p) return;
@@ -28,7 +21,6 @@ export function createNightLedgerUI(handlers) {
     if (els.crMeta) els.crMeta.textContent = `FLARES ${p.flares} · BREAKERS ${p.stats.breakersRestored}/${p.stats.breakersTotal}`;
     if (els.crHabits) els.crHabits.textContent = k?.habitsLine || '';
   };
-
   const updateHud = (p, k, cfg, muted) => {
     const s = p.stats;
     els.wingName.textContent = `${cfg.wing.code} · ${cfg.wing.name.toUpperCase()}`;
@@ -49,13 +41,11 @@ export function createNightLedgerUI(handlers) {
     els.sanityVeil.style.opacity = String((Math.max(0, (55 - p.sanity) / 55) * 0.92).toFixed(2));
     els.damageFlash.style.opacity = String(p.damageFlash.toFixed(2));
   };
-
   const renderLedger = (store, seedSalt = 0) => {
     const cfg = buildNightConfig(store.selected, seedSalt), d = MATRIX_DIMENSIONS;
     const seedHex = `0x${cfg.seed.toString(16).toUpperCase().padStart(8, '0')}`;
     const earned = new Set(store.stampsByNight[String(cfg.nightIndex)] || []);
     const axis = (title, key, list, sel, fn) => `<div class="axis-block"><div class="axis-title"><span>${title}</span><span>${sel + 1}/${list.length}</span></div><div class="axis-chips">${list.map((it, i) => `<button type="button" class="chip-btn ${i === sel ? 'active' : ''}" data-axis="${key}" data-idx="${i}">${fn(it)}</button>`).join('')}</div></div>`;
-
     screens.ledger.innerHTML = `<div class="ledger-shell">
       <div class="ledger-head">
         <div><h2 class="ledger-title">NIGHT LEDGER &amp; LAMP BENCH</h2><p class="ledger-formula">${d.wings} WINGS × ${d.hauntings} HAUNTINGS × ${d.lenses} LENSES × ${d.floods} FLOODS × ${d.temperaments} TEMPERAMENTS</p></div>
@@ -82,19 +72,15 @@ export function createNightLedgerUI(handlers) {
       </div>
       <div class="ledger-foot">${btn('btn-ledger-random', 'btn-secondary', 'RANDOMIZE NIGHT')}<div class="cover-actions">${btn('btn-ledger-close', 'btn-secondary', 'CLOSE [TAB]')}${btn('btn-ledger-launch', 'btn-primary', `DESCEND · NIGHT #${cfg.nightNumber}`)}</div></div>
     </div>`;
-
     screens.ledger.querySelectorAll('[data-axis]').forEach((b) => b.addEventListener('click', () => handlers.onSelectParam?.(b.dataset.axis, Number(b.dataset.idx))));
     screens.ledger.querySelectorAll('[data-upgrade]').forEach((b) => b.addEventListener('click', () => handlers.onToggleUpgrade?.(b.dataset.upgrade)));
     bind(screens.ledger, { '#btn-ledger-random': () => handlers.onRandomNight?.(), '#btn-ledger-close': () => handlers.onCloseLedger?.(), '#btn-ledger-launch': () => handlers.onLaunchSelectedNight?.() });
   };
-
   const renderPause = (cfg, muted) => {
     screens.pause.innerHTML = `<div class="summary-card"><p class="summary-kicker">VESPER BATHS · PAUSED</p><h2 class="summary-title">${cfg.wing.code} · ${cfg.wing.name.toUpperCase()}</h2><p class="summary-sub">NIGHT ${fmtNight(cfg.nightNumber)} · ${cfg.haunting.name} · ${cfg.lens.name}<br>WASD move · Mouse aim · F lamp · Q flare · R crank · E interact · Shift sprint · C crouch</p><div class="summary-actions">${btn('btn-pause-resume', 'btn-primary', 'RESUME [ESC]')}${btn('btn-pause-restart', 'btn-secondary', 'RESTART NIGHT')}${btn('btn-pause-ledger', 'btn-secondary', 'NIGHT LEDGER')}${btn('btn-pause-mute', 'btn-secondary', muted ? 'UNMUTE [M]' : 'MUTE [M]')}</div></div>`;
     bind(screens.pause, { '#btn-pause-resume': () => handlers.onResume?.(), '#btn-pause-restart': () => handlers.onRestartNight?.(), '#btn-pause-ledger': () => handlers.onOpenLedger?.(), '#btn-pause-mute': () => handlers.onToggleMute?.() });
   };
-
   const summaryGrid = (s) => `<div class="summary-grid">${[['TIME IN DARK', fmtTime(s.elapsedSec)], ['BREAKERS', `${s.breakersRestored} / ${s.breakersTotal}`], ['BRASS MOTHS', `${s.mothsCollected} / ${s.mothsTotal}`], ['CLOSEST', s.closestApproachM < 90 ? `${s.closestApproachM.toFixed(1)} m` : '—'], ['BAIT POOLS', s.poolsUsedAsBait], ['FLARES / CRANKS', `${s.flaresThrown} / ${s.cranksUsed}`]].map(([k, v]) => `<div class="stat-cell"><div class="stat-key">${k}</div><div class="stat-num">${v}</div></div>`).join('')}</div>`;
-
   const learnedRecap = (keeper) => {
     if (!keeper?.habitsLine) return '';
     const h = keeper.habits, notes = [];
@@ -105,13 +91,11 @@ export function createNightLedgerUI(handlers) {
   };
   const routeTrace = (player) => player.stats.routeTrail?.length
     ? `<p class="route-trace">ROUTE · ${player.stats.routeTrail.join(' → ')}</p>` : '';
-
   const renderDeath = (player, cfg, keeper) => {
     screens.death.innerHTML = `<div class="summary-card death-card"><p class="summary-kicker">NIGHT ${fmtNight(cfg.nightNumber)} · ${cfg.wing.name.toUpperCase()}</p><h2 class="death-title">${player.causeOfDeath || 'TAKEN IN THE LIGHT'}</h2><p class="summary-sub">Paint the far wall, cut the beam, and never teach it the same trick twice.</p>${learnedRecap(keeper)}${summaryGrid(player.stats)}${routeTrace(player)}<div class="summary-actions">${btn('btn-death-retry', 'btn-primary', 'TRY NIGHT AGAIN')}${btn('btn-death-ledger', 'btn-secondary', 'NIGHT LEDGER')}</div><p class="cover-controls">WASD MOVE · F LAMP · Q FLARE · R CRANK (LOUD) · E INTERACT</p></div>`;
     bind(screens.death, { '#btn-death-retry': () => handlers.onRestartNight?.(), '#btn-death-ledger': () => handlers.onOpenLedger?.() });
     els.srStatus.textContent = `Death: ${player.causeOfDeath}`;
   };
-
   const renderEscape = (player, cfg, earnedNow, keeper) => {
     const st = new Set(['escape', ...(earnedNow || [])]);
     if (player.stats.damageTaken <= 0) st.add('untouched');
@@ -120,6 +104,5 @@ export function createNightLedgerUI(handlers) {
     bind(screens.escape, { '#btn-escape-next': () => handlers.onNextNight?.(), '#btn-escape-ledger': () => handlers.onOpenLedger?.(), '#btn-escape-replay': () => handlers.onRestartNight?.() });
     els.srStatus.textContent = `Escaped ${cfg.wing.name}`;
   };
-
   return { setScreen, updateCoverReadout, updateHud, renderLedger, renderPause, renderDeath, renderEscape };
 }
