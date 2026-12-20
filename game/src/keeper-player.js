@@ -17,7 +17,7 @@ export function createKeeperPlayer(nightConfig, ledgerStore, spawn) {
     whisperTimer: 4, activeWhisper: '', damageFlash: 0, bellTimer: 14, mirroredSigns: false, lens: nightConfig.lens, upgrades: eq, activeFlares: [],
     lampHit: { x: spawn.x, y: 1.2, z: spawn.z - 8, dist: 8, hitSurface: 'air', nx: 0, ny: 0, nz: 1 },
     promptText: 'AIM THE POOL PAST IT — THEN WALK DARK', interactTarget: null, dead: false, escaped: false, causeOfDeath: '',
-    stats: { elapsedSec: 0, breakersRestored: 0, breakersTotal: nightConfig.wing.breakers, mothsCollected: 0, mothsTotal: nightConfig.wing.moths, closestApproachM: 99, poolsUsedAsBait: 0, flaresThrown: 0, cranksUsed: 0, damageTaken: 0 },
+    stats: { routeTrail: [], elapsedSec: 0, breakersRestored: 0, breakersTotal: nightConfig.wing.breakers, mothsCollected: 0, mothsTotal: nightConfig.wing.moths, closestApproachM: 99, poolsUsedAsBait: 0, flaresThrown: 0, cranksUsed: 0, damageTaken: 0 },
   };
 }
 
@@ -48,7 +48,7 @@ export function createInputController(canvas, cb) {
 
 export function throwFlare(p, registry, cfg, audio) {
   if (p.dead || p.escaped || p.flares <= 0 || p.flareCooldown > 0) return false;
-  p.flares -= 1; p.flareCooldown = 0.55; p.stats.flaresThrown += 1;
+  p.flares -= 1; p.flareCooldown = 0.55; p.stats.flaresThrown += 1; p.stats.routeTrail.push('FLARE DECOY');
   const dbl = cfg.haunting.id === 'double_flares', dur = (dbl ? 9.5 : 16) * (p.upgrades.has('long_flares') ? 1.45 : 1);
   const dx = -sin(p.yaw) * cos(p.pitch), dy = sin(p.pitch) + 0.18, dz = -cos(p.yaw) * cos(p.pitch);
   const sx = p.x + dx * 0.65, sy = max(0.5, p.y - 0.15), sz = p.z + dz * 0.65;
@@ -59,10 +59,10 @@ export function throwFlare(p, registry, cfg, audio) {
 
 export function triggerInteraction(p, baths, registry, cfg, audio, onEscape) {
   if (p.dead || p.escaped) return false;
-  if (baths.lift.unlocked && dist2(p, baths.lift) < 2.9) { p.escaped = true; audio?.playLiftEscape(); onEscape?.(); return true; }
+  if (baths.lift.unlocked && dist2(p, baths.lift) < 2.9) { p.escaped = true; p.stats.routeTrail.push('SERVICE LIFT'); audio?.playLiftEscape(); onEscape?.(); return true; }
   for (const br of baths.breakers) {
     if (br.restored || dist2(p, br) >= 2.6) continue;
-    br.restored = true; p.stats.breakersRestored += 1;
+    br.restored = true; p.stats.breakersRestored += 1; p.stats.routeTrail.push(`BREAKER #${br.code}`);
     const pool = registry.pools.find((x) => x.id === br.poolId);
     if (pool) Object.assign(pool, { kind: POOL_KINDS.BREAKER_RESTORED, brightness: 1.05, radius: 4.6, color: 0xffc66b, flicker: 0.03, fixed: true });
     emitNoiseEvent(registry, br.x, br.z, 15, 0.85, 'THE BREAKER CLUNK', true);
@@ -74,7 +74,7 @@ export function triggerInteraction(p, baths, registry, cfg, audio, onEscape) {
     if (allDone && !baths.lift.unlocked) { baths.lift.unlocked = true; const lp = registry.pools.find((x) => x.id === baths.lift.poolId); if (lp) Object.assign(lp, { active: true, brightness: 1.5, color: 0xffd782 }); }
     audio?.playBreakerClunk(allDone); return true;
   }
-  for (const v of baths.valves) if (v.cooldown <= 0 && dist2(p, v) < 2.5) { v.cooldown = 18; emitNoiseEvent(registry, v.x, v.z, 24, 1.35, 'THE STEAM VALVE', false); audio?.playValveHiss(); return true; }
+  for (const v of baths.valves) if (v.cooldown <= 0 && dist2(p, v) < 2.5) { v.cooldown = 18; p.stats.routeTrail.push('STEAM VALVE'); emitNoiseEvent(registry, v.x, v.z, 24, 1.35, 'THE STEAM VALVE', false); audio?.playValveHiss(); return true; }
   for (const m of baths.moths) if (!m.collected && dist2(p, m) < 2.2) { m.collected = true; p.stats.mothsCollected += 1; audio?.playMothChime(); return true; }
   return false;
 }
@@ -109,7 +109,7 @@ export function stepPlayer(p, inp, dt, baths, registry, keeper, cfg, audio, cb) 
   p.y += ((p.crouching ? 1.12 : 1.68) - p.y) * min(1, dt * 10);
 
   p.cranking = has('KeyR');
-  if (p.cranking) {
+  if (p.cranking && p.battery < p.maxBattery - 0.01) {
     const silent = hid === 'silent_crank';
     p.battery = min(p.maxBattery, p.battery + (silent ? 14.5 : 24) * (p.upgrades.has('muffled_crank') ? 0.78 : 1) * dt);
     p.crankAngle += dt * 12; if (silent) p.sanity = max(0, p.sanity - 4.2 * dt);
@@ -162,6 +162,7 @@ export function stepPlayer(p, inp, dt, baths, registry, keeper, cfg, audio, cb) 
   if (nearBr) { p.interactTarget = nearBr.id; p.promptText = `[E] RESTORE BREAKER #${p.mirroredSigns ? nearBr.code.split('').reverse().join('') : nearBr.code} (${st.breakersRestored}/${st.breakersTotal})`; }
   else if (nearV) { p.interactTarget = nearV.id; p.promptText = '[E] OPEN STEAM VALVE — DECOY NOISE'; }
   else if (baths.lift.unlocked) p.promptText = 'ALL BREAKERS LIVE — REACH THE SERVICE LIFT';
+  else if (p.cranking && p.battery >= p.maxBattery - 0.01) p.promptText = 'BATTERY FULL — CRANKING ONLY CALLS IT';
   else if (p.battery < 18) p.promptText = 'BATTERY CRITICAL — HOLD [R] TO CRANK (LOUD)';
   else if (dk < 9.5 && p.lampOn) p.promptText = 'AIM THE POOL PAST IT — THEN WALK DARK';
   else if (!p.lampOn) p.promptText = 'WALKING DARK — SANITY DRAINING · [F] LAMP · [Q] FLARE';

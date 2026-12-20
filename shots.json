@@ -1,6 +1,6 @@
 [
   { "name": "1-cover.jpg", "query": "?shot=1&seed=1" },
   { "name": "2-gameplay.jpg", "query": "?shot=2&seed=1" },
-  { "name": "3-ledger.jpg", "query": "?shot=3&seed=1" },
+  { "name": "3-death.jpg", "query": "?shot=3&seed=1" },
   { "name": "4-escape.jpg", "query": "?shot=4&seed=1" }
 ]

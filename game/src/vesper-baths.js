@@ -88,12 +88,15 @@ export function generateVesperWing(nightConfig) {
   const breakers = Array.from({ length: nightConfig.wing.breakers }, (_, i) => { const c = pickFar(3.2, true); return { id: `breaker_${i + 1}`, index: i + 1, code: String(10 + Math.floor(rng() * 89)), gx: c.gx, gz: c.gz, ...tileCenter(c.gx, c.gz), restored: false, poolId: null }; });
   const emergencies = Array.from({ length: size >= 21 ? 4 : 3 }, (_, i) => { const c = pickFar(3.4); return { id: `emergency_${i + 1}`, gx: c.gx, gz: c.gz, ...tileCenter(c.gx, c.gz), lit: nightConfig.haunting.id !== 'blackout', poolId: null }; });
   const moths = Array.from({ length: nightConfig.wing.moths }, (_, i) => { const c = pickFar(2.2), p = tileCenter(c.gx, c.gz); return { id: `moth_${i + 1}`, x: p.x + (rng() - 0.5) * 0.6, y: 1.25 + rng() * 0.5, z: p.z + (rng() - 0.5) * 0.6, collected: false, phase: rng() * Math.PI * 2 }; });
-  const valves = Array.from({ length: 2 }, (_, i) => ({ id: `valve_${i + 1}`, ...tileCenter(pickFar(3, true).gx, used[used.length - 1].gz), cooldown: 0 }));
+  const valves = Array.from({ length: 2 }, (_, i) => { const vc = pickFar(3, true); return { id: `valve_${i + 1}`, gx: vc.gx, gz: vc.gz, ...tileCenter(vc.gx, vc.gz), cooldown: 0 }; });
 
-  const propKinds = ['locker', 'bench', 'bucket', 'tiles', 'shoe', 'sign'], props = [];
+  const propKinds = ['locker', 'bench', 'bucket', 'tiles', 'shoe', 'sign', 'clock', 'duckboard'], props = [];
   for (const c of reachable) {
     if (grid[idxOf(c.gx, c.gz)] !== TILE.WALKWAY || (c.gx === spawnTile.gx && c.gz === spawnTile.gz) || (c.gx === liftTile.gx && c.gz === liftTile.gz) || (c.gx * 7 + c.gz * 13) % 5 !== 0) continue;
-    const p = tileCenter(c.gx, c.gz), kind = propKinds[props.length % propKinds.length];
+    const p = tileCenter(c.gx, c.gz);
+    const wallAdj = !isWalkable(grid[idxOf(c.gx - 1, c.gz)]) || !isWalkable(grid[idxOf(c.gx + 1, c.gz)]) || !isWalkable(grid[idxOf(c.gx, c.gz - 1)]) || !isWalkable(grid[idxOf(c.gx, c.gz + 1)]);
+    let kind = propKinds[props.length % propKinds.length];
+    if ((kind === 'clock' || kind === 'sign') && !wallAdj) kind = 'bench';
     let ry = Math.PI, ox = 0, oz = 1.05;
     if (!isWalkable(grid[idxOf(c.gx - 1, c.gz)])) { ry = Math.PI * 0.5; ox = -1.05; oz = 0; }
     else if (!isWalkable(grid[idxOf(c.gx + 1, c.gz)])) { ry = -Math.PI * 0.5; ox = 1.05; oz = 0; }
@@ -101,7 +104,7 @@ export function generateVesperWing(nightConfig) {
     props.push({ kind, x: p.x + ox, z: p.z + oz, ry, label: `${nightConfig.wing.code} · 2.4M` });
   }
 
-  const keeperSpawn = { ...tileCenter(pickFar(5.5).gx, used[used.length - 1].gz), yaw: Math.PI };
+  const keeperCell = pickFar(5.5), keeperSpawn = { gx: keeperCell.gx, gz: keeperCell.gz, ...tileCenter(keeperCell.gx, keeperCell.gz), yaw: Math.PI };
   const playerSpawn = { ...tileCenter(spawnTile.gx, spawnTile.gz), yaw: 0 }, liftPos = tileCenter(liftTile.gx, liftTile.gz);
   const worldToGrid = (x, z) => ({ gx: Math.round(x / TILE_SIZE + mid), gz: Math.round(z / TILE_SIZE + mid) });
   const getTile = (gx, gz) => (gx < 0 || gz < 0 || gx >= size || gz >= size) ? TILE.WALL : grid[idxOf(gx, gz)];

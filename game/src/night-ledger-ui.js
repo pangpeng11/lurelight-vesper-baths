@@ -11,7 +11,7 @@ const stampsRow = (set, mb = '') => `<div class="stamp-row"${mb}>${[['escape', '
 export function createNightLedgerUI(handlers) {
   const $ = (id) => document.getElementById(id);
   const screens = { cover: $('cover-overlay'), hud: $('hud-overlay'), ledger: $('ledger-overlay'), pause: $('pause-overlay'), death: $('death-overlay'), escape: $('escape-overlay') };
-  const els = Object.fromEntries([['sanityVeil', 'sanity-veil'], ['damageFlash', 'damage-flash'], ['wingName', 'hud-wing-name'], ['nightMeta', 'hud-night-meta'], ['threatLine', 'hud-threat-line'], ['breakers', 'hud-breakers'], ['moths', 'hud-moths'], ['audioTag', 'hud-audio-tag'], ['crosshair', 'hud-crosshair'], ['whisper', 'hud-whisper'], ['prompt', 'hud-prompt'], ['barBattery', 'bar-battery'], ['valBattery', 'val-battery'], ['barSanity', 'bar-sanity'], ['valSanity', 'val-sanity'], ['barComposure', 'bar-composure'], ['valComposure', 'val-composure'], ['flares', 'hud-flares'], ['stance', 'hud-stance'], ['srStatus', 'sr-status'], ['crState', 'cr-state'], ['crBat', 'cr-bat'], ['crBatV', 'cr-bat-v'], ['crSan', 'cr-san'], ['crSanV', 'cr-san-v'], ['crMeta', 'cr-meta']].map(([k, id]) => [k, $(id)]));
+  const els = Object.fromEntries([['sanityVeil', 'sanity-veil'], ['damageFlash', 'damage-flash'], ['wingName', 'hud-wing-name'], ['nightMeta', 'hud-night-meta'], ['threatLine', 'hud-threat-line'], ['breakers', 'hud-breakers'], ['moths', 'hud-moths'], ['audioTag', 'hud-audio-tag'], ['crosshair', 'hud-crosshair'], ['whisper', 'hud-whisper'], ['prompt', 'hud-prompt'], ['barBattery', 'bar-battery'], ['valBattery', 'val-battery'], ['barSanity', 'bar-sanity'], ['valSanity', 'val-sanity'], ['barComposure', 'bar-composure'], ['valComposure', 'val-composure'], ['flares', 'hud-flares'], ['stance', 'hud-stance'], ['srStatus', 'sr-status'], ['crState', 'cr-state'], ['crBat', 'cr-bat'], ['crBatV', 'cr-bat-v'], ['crSan', 'cr-san'], ['crSanV', 'cr-san-v'], ['crMeta', 'cr-meta'], ['crHabits', 'cr-habits'], ['habits', 'hud-habits']].map(([k, id]) => [k, $(id)]));
 
   $('btn-enter-baths')?.addEventListener('click', () => handlers.onStartNight?.());
   $('btn-open-ledger')?.addEventListener('click', () => handlers.onOpenLedger?.());
@@ -26,13 +26,15 @@ export function createNightLedgerUI(handlers) {
     setBar(els.crSan, els.crSanV, Math.round(p.sanity));
     if (els.crState && k) els.crState.textContent = k.honestState || 'IT IS WATCHING YOUR POOL';
     if (els.crMeta) els.crMeta.textContent = `FLARES ${p.flares} · BREAKERS ${p.stats.breakersRestored}/${p.stats.breakersTotal}`;
+    if (els.crHabits) els.crHabits.textContent = k?.habitsLine || '';
   };
 
   const updateHud = (p, k, cfg, muted) => {
     const s = p.stats;
     els.wingName.textContent = `${cfg.wing.code} · ${cfg.wing.name.toUpperCase()}`;
-    els.nightMeta.textContent = `NIGHT ${fmtNight(cfg.nightNumber)} · ${cfg.haunting.name.toUpperCase()} · ${cfg.lens.name.toUpperCase()}`;
+    els.nightMeta.textContent = `NIGHT ${fmtNight(cfg.nightNumber)} · ${cfg.haunting.name.toUpperCase()}`;
     els.threatLine.textContent = k.honestState; els.threatLine.dataset.level = k.honestLevel;
+    if (els.habits) { els.habits.textContent = k.habitsLine || ''; els.habits.classList.toggle('hidden', !k.habitsLine); }
     els.breakers.textContent = `BREAKERS ${s.breakersRestored}/${s.breakersTotal}`;
     els.moths.textContent = `MOTHS ${s.mothsCollected}/${s.mothsTotal}`;
     els.audioTag.textContent = muted ? '[M] MUTED' : '[M] SOUND ON';
@@ -40,7 +42,7 @@ export function createNightLedgerUI(handlers) {
     setBar(els.barSanity, els.valSanity, Math.round(p.sanity));
     setBar(els.barComposure, els.valComposure, Math.round(p.composure));
     els.flares.textContent = `FLARES: ${'●'.repeat(p.flares)}${'○'.repeat(Math.max(0, p.maxFlares - p.flares))} [Q]`;
-    const st = p.cranking ? 'CRANKING (LOUD)' : p.crouching ? 'CROUCH (QUIET)' : p.sprinting ? 'SPRINT (LOUD)' : 'WALK';
+    const st = p.cranking && p.battery >= p.maxBattery - 0.01 ? 'BATTERY FULL' : p.cranking ? 'CRANKING (LOUD)' : p.crouching ? 'CROUCH (QUIET)' : p.sprinting ? 'SPRINT (LOUD)' : 'WALK';
     els.stance.textContent = `${st} · ${p.lampOn ? 'LAMP ON [F]' : 'DARK [F]'} · [R] CRANK`;
     els.prompt.textContent = p.promptText; els.crosshair.classList.toggle('interactable', Boolean(p.interactTarget));
     els.whisper.textContent = p.activeWhisper || ''; els.whisper.style.opacity = p.activeWhisper ? '0.82' : '0';
@@ -66,7 +68,7 @@ export function createNightLedgerUI(handlers) {
           ${axis('LAMP LENS', 'lens', LAMP_LENSES, cfg.params.lens, (l) => l.name)}
           ${axis('FLOOD LEVEL', 'flood', FLOOD_LEVELS, cfg.params.flood, (f) => f.name)}
           ${axis('TEMPERAMENT', 'temperament', TEMPERAMENTS, cfg.params.temperament, (t) => t.name)}
-          <div class="axis-desc"><strong>${cfg.haunting.name}:</strong> ${cfg.haunting.rule}</div>
+          <div class="axis-desc"><div><strong>${cfg.wing.code} ${cfg.wing.name}:</strong> ${cfg.wing.desc}</div><div><strong>${cfg.haunting.name}:</strong> ${cfg.haunting.rule}</div><div><strong>${cfg.lens.name}:</strong> ${cfg.lens.tradeoff}</div><div><strong>${cfg.flood.name}:</strong> ${cfg.flood.depth}m deep · wading ×${cfg.flood.speedMult}</div><div><strong>${cfg.temperament.name}:</strong> ${cfg.temperament.desc}</div><div class="axis-learn"><strong>IT LEARNS:</strong> repeat a lure and it answers differently — flares checked, then your dark swept; beam lures cut toward you; cranks teach it the sound.</div></div>
         </div>
         <div class="bench-col">
           <div class="bench-header"><span>NIGHT #${cfg.nightNumber} STAMPS</span><span>3 / NIGHT</span></div>
@@ -93,17 +95,28 @@ export function createNightLedgerUI(handlers) {
 
   const summaryGrid = (s) => `<div class="summary-grid">${[['TIME IN DARK', fmtTime(s.elapsedSec)], ['BREAKERS', `${s.breakersRestored} / ${s.breakersTotal}`], ['BRASS MOTHS', `${s.mothsCollected} / ${s.mothsTotal}`], ['CLOSEST', s.closestApproachM < 90 ? `${s.closestApproachM.toFixed(1)} m` : '—'], ['BAIT POOLS', s.poolsUsedAsBait], ['FLARES / CRANKS', `${s.flaresThrown} / ${s.cranksUsed}`]].map(([k, v]) => `<div class="stat-cell"><div class="stat-key">${k}</div><div class="stat-num">${v}</div></div>`).join('')}</div>`;
 
-  const renderDeath = (player, cfg) => {
-    screens.death.innerHTML = `<div class="summary-card death-card"><p class="summary-kicker">NIGHT ${fmtNight(cfg.nightNumber)} · ${cfg.wing.name.toUpperCase()}</p><h2 class="summary-title">${player.causeOfDeath || 'TAKEN IN THE LIGHT'}</h2><p class="summary-sub">Paint the far wall and cut the beam before it turns.</p>${summaryGrid(player.stats)}<div class="summary-actions">${btn('btn-death-retry', 'btn-primary', 'TRY NIGHT AGAIN')}${btn('btn-death-ledger', 'btn-secondary', 'NIGHT LEDGER')}</div></div>`;
+  const learnedRecap = (keeper) => {
+    if (!keeper?.habitsLine) return '';
+    const h = keeper.habits, notes = [];
+    if (h.learnedFlare) notes.push('it checked your flares, then swept the dark');
+    if (h.learnedBeam) notes.push('it cut toward where you aimed from');
+    if (h.learnedCrank) notes.push('it came for the crank sound');
+    return `<div class="learned-recap"><div class="learned-head">IT LEARNED YOU — ${keeper.habitsLine}</div>${notes.length ? `<div>${notes.join(' · ')}</div>` : '<div>it was still learning your tricks</div>'}</div>`;
+  };
+  const routeTrace = (player) => player.stats.routeTrail?.length
+    ? `<p class="route-trace">ROUTE · ${player.stats.routeTrail.join(' → ')}</p>` : '';
+
+  const renderDeath = (player, cfg, keeper) => {
+    screens.death.innerHTML = `<div class="summary-card death-card"><p class="summary-kicker">NIGHT ${fmtNight(cfg.nightNumber)} · ${cfg.wing.name.toUpperCase()}</p><h2 class="death-title">${player.causeOfDeath || 'TAKEN IN THE LIGHT'}</h2><p class="summary-sub">Paint the far wall, cut the beam, and never teach it the same trick twice.</p>${learnedRecap(keeper)}${summaryGrid(player.stats)}${routeTrace(player)}<div class="summary-actions">${btn('btn-death-retry', 'btn-primary', 'TRY NIGHT AGAIN')}${btn('btn-death-ledger', 'btn-secondary', 'NIGHT LEDGER')}</div><p class="cover-controls">WASD MOVE · F LAMP · Q FLARE · R CRANK (LOUD) · E INTERACT</p></div>`;
     bind(screens.death, { '#btn-death-retry': () => handlers.onRestartNight?.(), '#btn-death-ledger': () => handlers.onOpenLedger?.() });
     els.srStatus.textContent = `Death: ${player.causeOfDeath}`;
   };
 
-  const renderEscape = (player, cfg, earnedNow) => {
+  const renderEscape = (player, cfg, earnedNow, keeper) => {
     const st = new Set(['escape', ...(earnedNow || [])]);
     if (player.stats.damageTaken <= 0) st.add('untouched');
     if (player.stats.mothsCollected >= player.stats.mothsTotal) st.add('allMoths');
-    screens.escape.innerHTML = `<div class="summary-card"><p class="summary-kicker">SERVICE LIFT · NIGHT ${fmtNight(cfg.nightNumber)}</p><h2 class="escape-title">ESCAPED</h2><p class="summary-sub">${cfg.wing.code} ${cfg.wing.name} · ${cfg.haunting.name} · ${cfg.lens.name}</p>${stampsRow(st, ' style="margin-bottom:12px;"')}${summaryGrid(player.stats)}<div class="summary-actions">${btn('btn-escape-next', 'btn-primary', 'NEXT NIGHT')}${btn('btn-escape-ledger', 'btn-secondary', 'NIGHT LEDGER')}${btn('btn-escape-replay', 'btn-secondary', 'REPLAY WING')}</div></div>`;
+    screens.escape.innerHTML = `<div class="summary-card"><p class="summary-kicker">SERVICE LIFT · NIGHT ${fmtNight(cfg.nightNumber)}</p><h2 class="escape-title">ESCAPED</h2><p class="summary-sub">${cfg.wing.code} ${cfg.wing.name} · ${cfg.haunting.name} · ${cfg.lens.name}</p>${stampsRow(st, ' style="margin-bottom:12px;"')}${learnedRecap(keeper)}${summaryGrid(player.stats)}${routeTrace(player)}<div class="summary-actions">${btn('btn-escape-next', 'btn-primary', 'NEXT NIGHT')}${btn('btn-escape-ledger', 'btn-secondary', 'NIGHT LEDGER')}${btn('btn-escape-replay', 'btn-secondary', 'REPLAY WING')}</div></div>`;
     bind(screens.escape, { '#btn-escape-next': () => handlers.onNextNight?.(), '#btn-escape-ledger': () => handlers.onOpenLedger?.(), '#btn-escape-replay': () => handlers.onRestartNight?.() });
     els.srStatus.textContent = `Escaped ${cfg.wing.name}`;
   };

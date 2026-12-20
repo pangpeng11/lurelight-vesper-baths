@@ -31,30 +31,40 @@ export function createLurelightGame() {
     renderer.loadWing(baths, nightConfig);
   }
 
+  const lockPointer = () => { if (canvas.requestPointerLock) try { canvas.requestPointerLock()?.catch?.(() => {}); } catch {} };
+
   function setMode(next) {
     state.mode = next; ui.setScreen(next);
     if (next !== 'play' && document.pointerLockElement === canvas) try { document.exitPointerLock(); } catch {}
+    audio.setDucked(next !== 'play');
     if (next === 'ledger') ui.renderLedger(store, state.seedSalt);
     if (next === 'pause') ui.renderPause(state.nightConfig, audio.isMuted());
+  }
+
+  // Ledger/pause always hand you back to the screen you came from (pause,
+  // death and escape keep their run); only a fresh cover return goes to cover.
+  function closeLedger() {
+    const back = state.returnMode || 'cover';
+    setMode(back);
+    if (back === 'play') { lockPointer(); ui.updateHud(state.player, state.keeper, state.nightConfig, audio.isMuted()); }
   }
 
   function startPlay() {
     state.frozenShot = false; audio.unlock();
     if (state.mode === 'cover' || !state.player || state.player.dead || state.player.escaped) setupNight(store.selected);
-    setMode('play');
-    if (canvas.requestPointerLock) try { canvas.requestPointerLock()?.catch?.(() => {}); } catch {}
+    setMode('play'); lockPointer();
     ui.updateHud(state.player, state.keeper, state.nightConfig, audio.isMuted());
   }
 
   function restartNight() {
-    state.frozenShot = false; audio.unlock(); setupNight(store.selected); setMode('play');
+    state.frozenShot = false; audio.unlock(); setupNight(store.selected); setMode('play'); lockPointer();
     ui.updateHud(state.player, state.keeper, state.nightConfig, audio.isMuted());
   }
 
   function triggerDeath(cause) {
     const p = state.player; p.dead = true; p.causeOfDeath = cause || 'TAKEN IN THE LIGHT';
     recordNightOutcome(store, state.nightConfig.nightIndex, { escaped: false, ...p.stats });
-    audio.playDeathSting(); setMode('death'); ui.renderDeath(p, state.nightConfig);
+    audio.playDeathSting(); setMode('death'); ui.renderDeath(p, state.nightConfig, state.keeper);
   }
 
   function triggerEscape() {
@@ -62,7 +72,7 @@ export function createLurelightGame() {
     const earnedNow = recordNightOutcome(store, state.nightConfig.nightIndex, { escaped: true, ...p.stats });
     Object.assign(state.keeper, { x: lx + 0.28, z: lz + 1.88, yaw: Math.PI - 0.58, reachAmount: 0.88, headTilt: 0.16 });
     state.escapeStage = { camX: lx - 0.68, camY: 1.62, camZ: lz - 1.38, yaw: Math.PI - 0.22, pitch: 0.02, doorClosed: 0.64, handInGap: true };
-    setMode('escape'); ui.renderEscape(p, state.nightConfig, earnedNow);
+    setMode('escape'); ui.renderEscape(p, state.nightConfig, earnedNow, state.keeper);
   }
 
   const toggleMute = () => {
@@ -74,12 +84,12 @@ export function createLurelightGame() {
   const ui = createNightLedgerUI({
     onStartNight: startPlay,
     onOpenLedger: () => { if (state.mode !== 'ledger') state.returnMode = state.mode; setMode('ledger'); },
-    onCloseLedger: () => setMode(state.returnMode === 'play' ? 'play' : 'cover'),
+    onCloseLedger: closeLedger,
     onLaunchSelectedNight: () => { saveLedgerStore(store); restartNight(); },
     onSelectParam: (axis, idx) => { store.selected = { ...store.selected, [axis]: idx }; saveLedgerStore(store); ui.renderLedger(store, state.seedSalt); },
     onRandomNight: () => { store.selected = decodeNightIndex((computeNightIndex(store.selected) + 419 + Math.floor(Math.random() * 1300)) % MATRIX_DIMENSIONS.totalNights); saveLedgerStore(store); ui.renderLedger(store, state.seedSalt); },
     onToggleUpgrade: (id) => { toggleBenchUpgrade(store, id); ui.renderLedger(store, state.seedSalt); },
-    onResume: () => setMode('play'), onRestartNight: restartNight, onToggleMute: toggleMute,
+    onResume: () => { setMode('play'); lockPointer(); }, onRestartNight: restartNight, onToggleMute: toggleMute,
     onNextNight: () => { store.selected = decodeNightIndex((state.nightConfig.nightIndex + 1) % MATRIX_DIMENSIONS.totalNights); saveLedgerStore(store); restartNight(); },
   });
 
@@ -89,8 +99,8 @@ export function createLurelightGame() {
     onThrowFlare: () => { if (state.mode === 'play') { audio.unlock(); throwFlare(state.player, state.registry, state.nightConfig, audio); } },
     onInteract: () => { if (state.mode === 'play') { audio.unlock(); triggerInteraction(state.player, state.baths, state.registry, state.nightConfig, audio, triggerEscape); } },
     onToggleCrouch: () => { if (state.mode === 'play') state.player.crouching = !state.player.crouching; },
-    onToggleLedger: () => { if (state.mode === 'ledger') setMode(state.returnMode === 'play' ? 'play' : 'cover'); else { state.returnMode = state.mode; setMode('ledger'); } },
-    onTogglePause: () => { if (state.mode === 'play') setMode('pause'); else if (state.mode === 'pause') setMode('play'); else if (state.mode === 'ledger') setMode(state.returnMode === 'play' ? 'play' : 'cover'); },
+    onToggleLedger: () => { if (state.mode === 'ledger') closeLedger(); else { state.returnMode = state.mode; setMode('ledger'); } },
+    onTogglePause: () => { if (state.mode === 'play') setMode('pause'); else if (state.mode === 'pause') { setMode('play'); lockPointer(); } else if (state.mode === 'ledger') closeLedger(); },
     onToggleMute: toggleMute,
   });
 
@@ -123,8 +133,7 @@ export function createLurelightGame() {
     stagePillarShot(query.shot, game); renderer.renderFrame(state, 1.8);
     window.addEventListener('resize', () => { renderer.resize(); renderer.renderFrame(state, 1.8); });
   } else {
-    const savedSelected = { ...store.selected };
-    stagePillarShot('1', game); store.selected = savedSelected; state.frozenShot = false;
+    stagePillarShot('1', game, { ...store.selected }); state.frozenShot = false;
     window.addEventListener('resize', () => renderer.resize());
     let lastTs = performance.now();
     renderer.renderer.setAnimationLoop((now) => {

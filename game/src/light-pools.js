@@ -41,27 +41,32 @@ export function stepPoolsAndNoise(registry, dt, haunting) {
   }
 }
 
-export function scorePoolAttraction(pool, fromX, fromZ, temp, haunting) {
+// Fixed pools are local anchors, not wing-wide beacons: a sparking breaker only
+// pulls from its own room, so a dead lamp pool can really be searched in the dark.
+const POOL_RANGE_CAP = { breaker_spark: 8.5, emergency: 13, breaker_restored: 12, lift_lamp: 20 };
+
+export function scorePoolAttraction(pool, fromX, fromZ, temp, haunting, discount = 1) {
   if (!pool.active) return 0;
   const bright = pool.effectiveBrightness ?? pool.brightness;
   if (!(bright > 0.02)) return 0;
   const dist = Math.hypot(pool.x - fromX, pool.z - fromZ);
-  if (!Number.isFinite(dist) || dist > (temp ? temp.lightRange : 28)) return 0;
+  const cap = Math.min(temp ? temp.lightRange : 28, POOL_RANGE_CAP[pool.kind] ?? Infinity);
+  if (!Number.isFinite(dist) || dist > cap) return 0;
 
   let mult = 1.0;
   if (pool.kind === POOL_KINDS.FLARE) mult = temp ? temp.flareBias : 1.35;
   else if (pool.kind === POOL_KINDS.LAMP_SPOT) mult = 1.15;
   else if (pool.kind === POOL_KINDS.EMERGENCY) mult = haunting?.id === 'ember_emergency' ? 1.32 : 0.78;
-  else if (pool.kind === POOL_KINDS.BREAKER_SPARK) mult = 0.52;
+  else if (pool.kind === POOL_KINDS.BREAKER_SPARK) mult = 0.4;
   else if (pool.kind === POOL_KINDS.BREAKER_RESTORED) mult = 0.72;
   else if (pool.kind === POOL_KINDS.LIFT_LAMP) mult = 1.18;
-  return (bright * mult * (haunting?.id === 'steam_surge' ? 0.82 : 1)) / (1 + dist * 0.14);
+  return (bright * mult * discount * (haunting?.id === 'steam_surge' ? 0.82 : 1)) / (1 + dist * 0.14);
 }
 
-export function findBrightestPool(registry, fromX, fromZ, temp, haunting) {
+export function findBrightestPool(registry, fromX, fromZ, temp, haunting, discountFor = null) {
   let winner = null, bestScore = 0;
   for (const pool of registry.pools) {
-    const score = scorePoolAttraction(pool, fromX, fromZ, temp, haunting);
+    const score = scorePoolAttraction(pool, fromX, fromZ, temp, haunting, discountFor ? discountFor(pool) : 1);
     if (score > bestScore) { bestScore = score; winner = pool; }
   }
   return winner ? { pool: winner, score: bestScore } : null;
