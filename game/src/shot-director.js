@@ -140,11 +140,9 @@ export function stagePillarShot(shotId, game, selectedOverride = null) {
     game.setupNight(store.selected, 1);
     const { player, keeper, baths, registry } = game.state, { x: lx, z: lz } = baths.lift;
     teachHabits(game, { flares: 2, beams: 2, cranks: 1 });
-    const br = baths.breakers[0];
-    player.x = br.x; player.z = br.z;
-    triggerInteraction(player, baths, registry, game.state.nightConfig, null, null);
-    baths.lift.unlocked = true;
-    Object.assign(player.stats, { elapsedSec: 264, breakersRestored: player.stats.breakersTotal, mothsCollected: player.stats.mothsTotal, closestApproachM: 1.6, poolsUsedAsBait: keeper.luredCount, damageTaken: 0 });
+    for (const br of baths.breakers) { player.x = br.x; player.z = br.z; triggerInteraction(player, baths, registry, game.state.nightConfig, null, null); }
+    for (const m of baths.moths) { m.collected = true; player.stats.mothsCollected += 1; }
+    Object.assign(player.stats, { elapsedSec: 264, closestApproachM: 1.6, poolsUsedAsBait: keeper.luredCount, damageTaken: 0 });
     player.x = lx; player.z = lz + 1.2;
     game.interactNow();
   }
