@@ -2,7 +2,7 @@
 import { POOL_KINDS, updateLampPool, spawnFlarePool, emitNoiseEvent, createLightPoolRegistry } from './light-pools.js';
 import { POOLKEEPER_STATES, stepPoolkeeper, getHonestThreatLine } from './poolkeeper-ai.js';
 import { TILE } from './vesper-baths.js';
-import { throwFlare, triggerInteraction } from './keeper-player.js';
+import { triggerInteraction } from './keeper-player.js';
 export function parseShotQuery() {
   if (typeof window === 'undefined') return { shot: null, seedSalt: 0 };
   const q = new URLSearchParams(window.location.search), raw = (q.get('shot') || '').trim().toLowerCase();
@@ -21,7 +21,7 @@ function teachHabits(game, { flares = 0, beams = 0, cranks = 0 }) {
     for (let i = 0; i < 4; i++) stepPoolkeeper(keeper, 0.1, reg, hide, baths, cfg);
     return reg;
   };
-  for (let i = 0; i < flares; i++) episode((reg) => spawnFlarePool(reg, keeper.x + 2.4, 0.4, keeper.z, 16));
+  for (let i = 0; i < flares; i++) { player.stats.routeTrail.push('FLARE DECOY'); episode((reg) => spawnFlarePool(reg, keeper.x + 2.4, 0.4, keeper.z, 16)); }
   for (let i = 0; i < beams; i++) {
     hide.lampOn = true;
     const reg = episode((r) => updateLampPool(r, { x: keeper.x + 2.4, y: 1.6, z: keeper.z }, 1.9, 4, 0xffc460, true));
@@ -30,8 +30,7 @@ function teachHabits(game, { flares = 0, beams = 0, cranks = 0 }) {
   }
   hide.lampOn = false;
   for (let i = 0; i < cranks; i++) episode((reg) => emitNoiseEvent(reg, keeper.x + 2, keeper.z, 19.5, 1.08, 'THE CRANK', true));
-  player.stats.flaresThrown = Math.max(player.stats.flaresThrown, flares);
-  player.stats.cranksUsed = Math.max(player.stats.cranksUsed, cranks);
+  player.stats.flaresThrown = flares; player.stats.cranksUsed = cranks; player.flares = Math.max(0, 3 - flares);
   Object.assign(keeper, home, { sweepTimer: 0, lampMemoryTimer: 0, speedNow: 0 });
 }
 function stageBathRoom(game) {
@@ -97,7 +96,7 @@ export function stagePillarShot(shotId, game, selectedOverride = null) {
     const cam = baths.tileCenter(mid, mid + 1);
     Object.assign(player, { x: cam.x - 0.14, y: 1.64, z: cam.z + 0.56, yaw: -0.14, pitch: -0.05, lampOn: false, battery: 61, sanity: 68, composure: 80, flares: 1, promptText: 'WALK DARK — [R] CRANK CALLS IT BACK' });
     Object.assign(player.stats, { breakersRestored: 2, mothsCollected: 3, flaresThrown: 2 });
-    teachHabits(game, { flares: 3, beams: 2, cranks: 2 });
+    teachHabits(game, { flares: 2, beams: 2, cranks: 2 });
     player.stats.poolsUsedAsBait = keeper.luredCount;
     const flareX = arch.x + 1.5, flareZ = arch.z + 1.6;
     spawnFlarePool(registry, flareX, baths.waterY + 0.12, flareZ, 17);
@@ -120,9 +119,6 @@ export function stagePillarShot(shotId, game, selectedOverride = null) {
     game.renderer.loadWing(baths, game.state.nightConfig);
     Object.assign(player, { x: cam.x - 0.52, y: 1.65, z: cam.z + 1.25, yaw: -0.3, pitch: -0.02, lampOn: true, battery: 23, sanity: 34, composure: 0, flares: 0 });
     teachHabits(game, { flares: 2, beams: 2, cranks: 3 });
-    player.flares = 2; player.flareCooldown = 0; throwFlare(player, registry, game.state.nightConfig, null);
-    player.flareCooldown = 0; throwFlare(player, registry, game.state.nightConfig, null);
-    registry.pools = registry.pools.filter((p) => p.kind !== POOL_KINDS.FLARE);
     const br = baths.breakers[0], px = player.x, pz = player.z;
     player.x = br.x; player.z = br.z;
     triggerInteraction(player, baths, registry, game.state.nightConfig, null, null);
@@ -144,7 +140,6 @@ export function stagePillarShot(shotId, game, selectedOverride = null) {
     game.setupNight(store.selected, 1);
     const { player, keeper, baths, registry } = game.state, { x: lx, z: lz } = baths.lift;
     teachHabits(game, { flares: 2, beams: 2, cranks: 1 });
-    player.flareCooldown = 0; throwFlare(player, registry, game.state.nightConfig, null);
     const br = baths.breakers[0];
     player.x = br.x; player.z = br.z;
     triggerInteraction(player, baths, registry, game.state.nightConfig, null, null);
