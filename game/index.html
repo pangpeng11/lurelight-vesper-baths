@@ -3,17 +3,86 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Block Dodger</title>
-<style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #11141b; }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-  /* Read aloud, never shown: the status line screen readers announce. */
-  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-</style>
+<title>LURELIGHT — Vesper Baths</title>
+<link rel="stylesheet" href="./styles.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.min.js"
+  }
+}
+</script>
 </head>
 <body>
-<canvas id="game" aria-label="Block Dodger: move the paddle left and right to dodge falling blocks and catch coins"></canvas>
-<p id="status" role="status" aria-live="polite"></p>
+<canvas id="baths-canvas" aria-label="LURELIGHT: first-person horror in the flooded Vesper Baths"></canvas>
+<div id="atmosphere-vignette" aria-hidden="true"></div>
+<div id="film-grain" aria-hidden="true"></div>
+<div id="sanity-veil" aria-hidden="true"></div>
+<div id="damage-flash" aria-hidden="true"></div>
+
+<section id="cover-overlay" class="screen-layer" aria-label="Title screen">
+  <header class="cover-masthead">
+    <p class="cover-kicker">VESPER BATHS · NIGHT KEEPER LOG</p>
+    <h1 class="cover-title">LURELIGHT</h1>
+    <p class="cover-tagline">IT HUNTS YOUR LIGHT POOL, NOT YOU — AIM THE BEAM TO LURE IT PAST YOU</p>
+    <div id="cover-stats-strip" class="cover-stats">7,776 NIGHTS · 9 WINGS · 12 HAUNTINGS · 6 LENSES · 23,328 STAMPS</div>
+  </header>
+  <footer class="cover-footer">
+    <div class="cover-actions">
+      <button id="btn-enter-baths" class="btn-primary" type="button">TAKE THE LAMP [CLICK]</button>
+      <button id="btn-open-ledger" class="btn-secondary" type="button">NIGHT LEDGER [TAB]</button>
+    </div>
+    <p class="cover-controls">WASD MOVE · MOUSE AIM POOL · F LAMP · Q FLARE · R CRANK · E INTERACT · SHIFT SPRINT · C CROUCH · M MUTE</p>
+  </footer>
+</section>
+
+<section id="hud-overlay" class="screen-layer hidden" aria-label="Game HUD">
+  <div id="hud-top-bar">
+    <div id="hud-wing-tag">
+      <span id="hud-wing-name">W1 · TEPIDARIUM</span>
+      <span id="hud-night-meta">NIGHT #0001 / 7,776 · KEEPERS LENS</span>
+    </div>
+    <div id="hud-threat-line" data-level="watch">IT IS WATCHING YOUR POOL</div>
+    <div id="hud-objectives">
+      <span id="hud-breakers">BREAKERS 0/3</span>
+      <span id="hud-moths">MOTHS 0/4</span>
+      <span id="hud-audio-tag">[M] SOUND ON</span>
+    </div>
+  </div>
+  <div id="hud-crosshair" aria-hidden="true"></div>
+  <div id="hud-whisper" aria-hidden="true"></div>
+  <div id="hud-prompt">AIM THE POOL PAST IT — THEN WALK DARK</div>
+  <div id="hud-bottom-bar">
+    <div class="meter-group">
+      <div class="meter-row">
+        <span class="meter-label">LAMP</span>
+        <div class="meter-track"><div id="bar-battery" class="meter-fill fill-amber"></div></div>
+        <span id="val-battery" class="meter-val">82%</span>
+      </div>
+      <div class="meter-row">
+        <span class="meter-label">SANITY</span>
+        <div class="meter-track"><div id="bar-sanity" class="meter-fill fill-teal"></div></div>
+        <span id="val-sanity" class="meter-val">74%</span>
+      </div>
+      <div class="meter-row">
+        <span class="meter-label">COMPOSURE</span>
+        <div class="meter-track"><div id="bar-composure" class="meter-fill fill-crimson"></div></div>
+        <span id="val-composure" class="meter-val">100%</span>
+      </div>
+    </div>
+    <div id="hud-tools">
+      <div id="hud-flares" class="tool-badge">FLARES: ●●● [Q]</div>
+      <div id="hud-stance" class="tool-badge">WALK · [F] LAMP · [R] CRANK · [TAB] LEDGER</div>
+    </div>
+  </div>
+</section>
+
+<section id="ledger-overlay" class="screen-layer hidden" aria-label="Night Ledger and Lamp Bench"></section>
+<section id="pause-overlay" class="screen-layer hidden" aria-label="Paused"></section>
+<section id="death-overlay" class="screen-layer hidden" aria-label="Death summary"></section>
+<section id="escape-overlay" class="screen-layer hidden" aria-label="Escape summary"></section>
+
+<p id="sr-status" class="sr-only" role="status" aria-live="polite"></p>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

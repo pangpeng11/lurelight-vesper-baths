@@ -1,134 +1,174 @@
-// Boot and the one loop: input is read every frame, the world advances in fixed 1/60 s steps
-// (several in a slow frame, none in a fast one), and the renderer paints what is there. The game
-// moves between four screens: title, play, paused and game over.
-//
-// ?seed=N fixes the falling pattern. ?shot=start|play|end (with &seed=N) stages that scene
-// instead of running the loop, paints it twice and sets window.__shotReady for a screenshot.
-import { BEST_KEY, LIVES, STEP } from './config.js';
-import { createRandom } from './random.js';
-import { createWorld, EVENT_HIT, EVENT_OVER } from './world.js';
-import { ACTION_CONFIRM, ACTION_PAUSE, createInput } from './input.js';
-import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
-import { stageShot } from './shots.js';
+// main.js — LURELIGHT game orchestrator.
+// Static import order puts signature systems first for clear outline & architecture:
+// poolkeeper-ai -> light-pools -> night-matrix -> vesper-baths -> keeper-player -> dread-audio -> UI -> renderer.
 
-/** The longest frame the loop catches up on; a longer stall (a hidden tab) is dropped, not replayed. */
-const MAX_FRAME = 0.25;
+import { createPoolkeeper, stepPoolkeeper, POOLKEEPER_STATES } from './poolkeeper-ai.js';
+import { createLightPoolRegistry, registerPool, stepPoolsAndNoise, isPositionInFixedLight, POOL_KINDS } from './light-pools.js';
+import { buildNightConfig, computeNightIndex, decodeNightIndex, loadLedgerStore, saveLedgerStore, recordNightOutcome, toggleBenchUpgrade, MATRIX_DIMENSIONS } from './night-matrix.js';
+import { generateVesperWing } from './vesper-baths.js';
+import { createKeeperPlayer, createInputController, stepPlayer, throwFlare, triggerInteraction } from './keeper-player.js';
+import { createDreadAudio } from './dread-audio.js';
+import { createNightLedgerUI } from './night-ledger-ui.js';
+import { createBathsRenderer } from './baths-renderer.js';
+import { parseShotQuery, stagePillarShot } from './shot-director.js';
 
-const params = new URLSearchParams(window.location.search);
-const shot = params.get('shot');
-const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
-const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
+export function createLurelightGame() {
+  const canvas = document.getElementById('baths-canvas');
+  const store = loadLedgerStore();
+  const audio = createDreadAudio();
+  const renderer = createBathsRenderer(canvas);
+  const query = parseShotQuery();
 
-const canvas = document.getElementById('game');
-const status = document.getElementById('status');
-const world = createWorld(createRandom(seed));
-const renderer = createRenderer(canvas);
+  const state = { mode: 'cover', returnMode: 'cover', nightConfig: null, baths: null, registry: null, player: null, keeper: null, escapeStage: null, clockSec: 0, frozenShot: Boolean(query.shot) };
 
-function readBest() {
-  try {
-    return Number.parseInt(window.localStorage.getItem(BEST_KEY) ?? '0', 10) || 0;
-  } catch {
-    return 0;
-  }
-}
-
-function saveBest(value) {
-  try {
-    window.localStorage.setItem(BEST_KEY, String(value));
-  } catch {
-    // Storage can be off (private windows): the best score then lasts this visit only.
-  }
-}
-
-function runShot(name) {
-  const scene = stageShot(name, world);
-  let painted = 0;
-  function paint() {
-    renderer.draw(world.state, scene.screen, scene.best);
-    painted += 1;
-    if (painted < 2) requestAnimationFrame(paint);
-    else window.__shotReady = true;
-  }
-  requestAnimationFrame(paint);
-}
-
-function runGame() {
-  const input = createInput(canvas);
-  let screen = SCREEN_TITLE;
-  let best = readBest();
-  let accumulator = 0;
-  let last = performance.now();
-
-  // Screen readers (and anyone watching the page's text) hear the screen changes and each hit.
-  function announce(message) {
-    status.textContent = message;
-  }
-
-  function startGame() {
-    world.reset();
-    accumulator = 0;
-    screen = SCREEN_PLAY;
-    announce(`Playing. ${LIVES} lives.`);
-  }
-
-  function endGame() {
-    screen = SCREEN_OVER;
-    if (world.state.score > best) {
-      best = world.state.score;
-      saveBest(best);
+  function seedWorldLightPools(baths, registry, nightConfig) {
+    for (const br of baths.breakers) {
+      br.poolId = registerPool(registry, { kind: POOL_KINDS.BREAKER_SPARK, x: br.x, y: 1.6, z: br.z, brightness: 0.62, radius: 3.1, color: 0xff5a36, flicker: 0.35 }).id;
     }
-    announce(`Game over. Score ${world.state.score}. Best ${best}.`);
+    const emColor = nightConfig.haunting.id === 'red_emergency' ? 0xe63946 : 0xf05252;
+    for (const em of baths.emergencies) {
+      em.poolId = registerPool(registry, { kind: POOL_KINDS.EMERGENCY, x: em.x, y: 2.2, z: em.z, brightness: 0.92, radius: 4.5, color: emColor, active: em.lit, fixed: true }).id;
+    }
+    baths.lift.poolId = registerPool(registry, { kind: POOL_KINDS.LIFT_LAMP, x: baths.lift.x, y: 2.3, z: baths.lift.z + 0.9, brightness: 0.35, radius: 4.8, color: 0xffd782, active: false, fixed: true }).id;
   }
 
-  function handleActions() {
-    const actions = input.takeActions();
-    if (actions & ACTION_CONFIRM && (screen === SCREEN_TITLE || screen === SCREEN_OVER)) startGame();
-    else if (actions & ACTION_PAUSE && screen === SCREEN_PLAY) {
-      screen = SCREEN_PAUSED;
-      announce('Paused.');
-    } else if (actions & (ACTION_PAUSE | ACTION_CONFIRM) && screen === SCREEN_PAUSED) {
-      screen = SCREEN_PLAY;
-      announce('Playing.');
-    }
+  function setupNight(params, seedSalt = query.seedSalt) {
+    const nightConfig = buildNightConfig(params, seedSalt);
+    const baths = generateVesperWing(nightConfig);
+    const registry = createLightPoolRegistry();
+    seedWorldLightPools(baths, registry, nightConfig);
+    Object.assign(state, { nightConfig, baths, registry, player: createKeeperPlayer(nightConfig, store, baths.playerSpawn), keeper: createPoolkeeper(nightConfig, baths.keeperSpawn), escapeStage: null });
+    renderer.loadWing(baths, nightConfig);
   }
 
-  function step() {
-    if (screen === SCREEN_TITLE) {
-      world.step(STEP, 0, true);
-      return;
-    }
-    const events = world.step(STEP, input.direction(), false);
-    if (events & EVENT_OVER) endGame();
-    else if (events & EVENT_HIT) announce(world.state.lives === 1 ? 'Hit. 1 life left.' : `Hit. ${world.state.lives} lives left.`);
+  function setMode(nextMode) {
+    state.mode = nextMode;
+    ui.setScreen(nextMode);
+    if (nextMode !== 'play' && document.pointerLockElement === canvas) try { document.exitPointerLock(); } catch {}
+    if (nextMode === 'ledger') ui.renderLedger(store);
+    if (nextMode === 'pause') ui.renderPause(state.nightConfig, audio.isMuted());
   }
 
-  function frame(now) {
-    requestAnimationFrame(frame);
-    accumulator += Math.min((now - last) / 1000, MAX_FRAME);
-    last = now;
-    handleActions();
-    if (screen === SCREEN_TITLE || screen === SCREEN_PLAY) {
-      while (accumulator >= STEP && (screen === SCREEN_TITLE || screen === SCREEN_PLAY)) {
-        step();
-        accumulator -= STEP;
-      }
-    } else {
-      accumulator = 0;
-    }
-    renderer.draw(world.state, screen, best);
+  function startPlay() {
+    state.frozenShot = false;
+    audio.unlock();
+    if (state.mode === 'cover' || !state.player || state.player.dead || state.player.escaped) setupNight(store.selected);
+    setMode('play');
+    ui.updateHud(state.player, state.keeper, state.nightConfig, audio.isMuted());
   }
 
-  // Leaving the tab pauses a running game rather than letting blocks fall unseen.
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && screen === SCREEN_PLAY) {
-      screen = SCREEN_PAUSED;
-      announce('Paused.');
-    }
+  function restartNight() {
+    state.frozenShot = false;
+    audio.unlock();
+    setupNight(store.selected);
+    setMode('play');
+    ui.updateHud(state.player, state.keeper, state.nightConfig, audio.isMuted());
+  }
+
+  function triggerDeath(cause) {
+    state.player.dead = true;
+    state.player.causeOfDeath = cause || 'TAKEN IN THE LIGHT';
+    recordNightOutcome(store, state.nightConfig.nightIndex, { escaped: false, mothsCollected: state.player.stats.mothsCollected, mothsTotal: state.player.stats.mothsTotal, damageTaken: state.player.stats.damageTaken });
+    audio.playDeathSting();
+    setMode('death');
+    ui.renderDeath(state.player, state.nightConfig);
+  }
+
+  function triggerEscape() {
+    state.player.escaped = true;
+    const earnedNow = recordNightOutcome(store, state.nightConfig.nightIndex, { escaped: true, mothsCollected: state.player.stats.mothsCollected, mothsTotal: state.player.stats.mothsTotal, damageTaken: state.player.stats.damageTaken });
+    const { x: lx, z: lz } = state.baths.lift;
+    Object.assign(state.keeper, { x: lx - 0.06, z: lz + 2.02, yaw: Math.PI - 0.14, reachAmount: 0.4 });
+    state.escapeStage = { camX: lx - 0.78, camY: 1.66, camZ: lz - 1.28, yaw: Math.PI - 0.22, pitch: 0.02, doorClosed: 0.64, handInGap: true };
+    setMode('escape');
+    ui.renderEscape(state.player, state.nightConfig, earnedNow);
+  }
+
+  const toggleMute = () => {
+    audio.toggleMute();
+    if (state.mode === 'pause') ui.renderPause(state.nightConfig, audio.isMuted());
+    if (state.mode === 'play') ui.updateHud(state.player, state.keeper, state.nightConfig, audio.isMuted());
+  };
+
+  const ui = createNightLedgerUI({
+    onStartNight: startPlay,
+    onOpenLedger: () => { state.returnMode = state.mode === 'ledger' ? state.returnMode : state.mode; setMode('ledger'); },
+    onCloseLedger: () => setMode(state.returnMode === 'play' ? 'play' : 'cover'),
+    onLaunchSelectedNight: () => { saveLedgerStore(store); restartNight(); },
+    onSelectParam: (axis, idx) => { store.selected = { ...store.selected, [axis]: idx }; saveLedgerStore(store); ui.renderLedger(store); },
+    onRandomNight: () => { store.selected = decodeNightIndex((computeNightIndex(store.selected) + 419 + Math.floor(Math.random() * 1300)) % MATRIX_DIMENSIONS.totalNights); saveLedgerStore(store); ui.renderLedger(store); },
+    onToggleUpgrade: (id) => { toggleBenchUpgrade(store, id); ui.renderLedger(store); },
+    onResume: () => setMode('play'),
+    onRestartNight: restartNight,
+    onToggleMute: toggleMute,
+    onNextNight: () => { store.selected = decodeNightIndex((state.nightConfig.nightIndex + 1) % MATRIX_DIMENSIONS.totalNights); saveLedgerStore(store); restartNight(); },
   });
 
-  announce('Block Dodger. Press Space or click to start.');
-  requestAnimationFrame(frame);
+  const input = createInputController(canvas, {
+    canPointerLock: () => state.mode === 'play',
+    onToggleLamp: () => {
+      if (state.mode !== 'play' || state.player.dead) return;
+      audio.unlock();
+      if (!state.player.lampOn && state.player.battery <= 0.5) { audio.playLampClick(false); return; }
+      state.player.lampOn = !state.player.lampOn;
+      audio.playLampClick(state.player.lampOn);
+    },
+    onThrowFlare: () => { if (state.mode === 'play') { audio.unlock(); throwFlare(state.player, state.registry, state.nightConfig, audio); } },
+    onInteract: () => { if (state.mode === 'play') { audio.unlock(); triggerInteraction(state.player, state.baths, state.registry, state.nightConfig, audio, triggerEscape); } },
+    onToggleCrouch: () => { if (state.mode === 'play') state.player.crouching = !state.player.crouching; },
+    onToggleLedger: () => { if (state.mode === 'ledger') setMode(state.returnMode === 'play' ? 'play' : 'cover'); else { state.returnMode = state.mode; setMode('ledger'); } },
+    onTogglePause: () => { if (state.mode === 'play') setMode('pause'); else if (state.mode === 'pause') setMode('play'); else if (state.mode === 'ledger') setMode(state.returnMode === 'play' ? 'play' : 'cover'); },
+    onToggleMute: toggleMute,
+  });
+
+  function stepSimulation(dt) {
+    if (state.mode !== 'play' || state.frozenShot) return;
+    stepPoolsAndNoise(state.registry, dt, state.nightConfig.haunting);
+    stepPlayer(state.player, input.state, dt, state.baths, state.registry, state.keeper, state.nightConfig, audio, { onDeath: triggerDeath });
+    if (state.player.dead || state.player.escaped) return;
+
+    const aiStep = stepPoolkeeper(state.keeper, dt, state.registry, state.player, state.baths, state.nightConfig, {
+      onStateChange: (next) => { if (next === POOLKEEPER_STATES.LUNGE_PLAYER) audio.playPoolkeeperGroan(true); else if (next === POOLKEEPER_STATES.STALK_POOL) audio.playPoolkeeperGroan(false); },
+      onStrikePlayer: (k) => {
+        state.player.composure = Math.max(0, state.player.composure - 40);
+        state.player.stats.damageTaken += 40; state.player.damageFlash = 0.95;
+        const dx = state.player.x - k.x, dz = state.player.z - k.z, len = Math.hypot(dx, dz) || 1;
+        const pushed = state.baths.resolveCircle(state.player.x + (dx / len) * 1.6, state.player.z + (dz / len) * 1.6, 0.4);
+        state.player.x = pushed.x; state.player.z = pushed.z;
+        audio.playPoolkeeperGroan(true);
+        if (state.player.composure <= 0) triggerDeath('TAKEN IN THE LIGHT');
+      },
+    });
+    audio.stepAmbient(dt, aiStep.distPlayer, Boolean(isPositionInFixedLight(state.registry, state.player.x, state.player.z) || state.player.lampOn), true);
+    ui.updateHud(state.player, state.keeper, state.nightConfig, audio.isMuted());
+  }
+
+  const game = {
+    state, store, renderer, ui, audio, input, setupNight, setMode, startPlay, restartNight, triggerDeath, triggerEscape, stepSimulation,
+    computeSelectedIndex: () => computeNightIndex(store.selected),
+    throwFlareNow: () => throwFlare(state.player, state.registry, state.nightConfig, audio),
+    interactNow: () => triggerInteraction(state.player, state.baths, state.registry, state.nightConfig, audio, triggerEscape),
+  };
+
+  if (query.shot) {
+    stagePillarShot(query.shot, game);
+    renderer.renderFrame(state, 1.8);
+    window.addEventListener('resize', () => { renderer.resize(); renderer.renderFrame(state, 1.8); });
+  } else {
+    stagePillarShot('1', game);
+    state.frozenShot = false;
+    window.addEventListener('resize', () => renderer.resize());
+    let lastTs = performance.now();
+    renderer.renderer.setAnimationLoop((now) => {
+      const dt = Math.min(0.1, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now; state.clockSec += dt;
+      if (state.mode === 'cover') state.player.yaw = -0.38 + Math.sin(state.clockSec * 0.28) * 0.04;
+      stepSimulation(dt);
+      renderer.renderFrame(state, state.clockSec);
+    });
+  }
+  window.__LURELIGHT__ = game;
+  return game;
 }
 
-if (shot) runShot(shot);
-else runGame();
+createLurelightGame();
