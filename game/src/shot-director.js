@@ -107,15 +107,17 @@ export function stagePillarShot(shotId, game, selectedOverride = null) {
     ])];
     game.renderer.loadWing(baths, game.state.nightConfig);
     const cam = baths.tileCenter(mid, mid + 1);
-    Object.assign(player, { x: cam.x - .14, y: 1.64, z: cam.z + .56, yaw: -.14, pitch: -.05, lampOn: false, battery: 61, sanity: 68, composure: 80, flares: 1, promptText: 'WALK DARK — [R] CRANK CALLS IT BACK' });
+    // Dilemma frame: lamp ON, cone painted on the wall past the Poolkeeper,
+    // which reaches for the pool while the player is about to cut and walk dark.
+    const poolX = rw.x - 1.42, poolZ = rw.z + .95, kx = arch.x + .92, kz = arch.z + 1.05;
+    Object.assign(player, { x: cam.x - .55, y: 1.64, z: cam.z - 1.35, pitch: -.04, lampOn: true, battery: 61, sanity: 68, composure: 80, flares: 1, promptText: 'CUT THE BEAM — WALK DARK' });
+    player.yaw = atan2(-(poolX - player.x), -(poolZ - player.z));
     teachHabits(game, { flares: 2, beams: 2, cranks: 2 });
     earnCounters(game, 2, 3);
     player.stats.poolsUsedAsBait = keeper.luredCount;
-    const flareX = arch.x + 1.5, flareZ = arch.z + 1.6;
-    spawnFlarePool(registry, flareX, baths.waterY + .12, flareZ, 17);
-    player.lampHit = { x: flareX, y: 1.2, z: flareZ, dist: 6, hitSurface: 'water', nx: 0, ny: 1, nz: 0 };
-    const kx = arch.x + 1.02, kz = arch.z + .95;
-    Object.assign(keeper, { x: kx, z: kz, yaw: atan2(player.x - 3.2 - kx, player.z - kz), headYaw: .38, state: POOLKEEPER_STATES.SWEEP_DARK, sweepReason: 'learned_flare', targetPoolKind: null, reachAmount: .92, headTilt: .24 });
+    player.lampHit = { x: poolX, y: 1.55, z: poolZ, dist: 6.4, hitSurface: 'wall', nx: -1, ny: 0, nz: 0 };
+    updateLampPool(registry, player.lampHit, 2.0, 4.3, 0xffc662, true);
+    Object.assign(keeper, { x: kx, z: kz, yaw: atan2(poolX - kx, poolZ - kz) - 1.05, headYaw: -1.25, state: POOLKEEPER_STATES.STALK_POOL, targetPoolKind: POOL_KINDS.LAMP_SPOT, reachAmount: 1, headTilt: .22 });
     honest(keeper, player);
     game.setMode('play'); game.state.escapeStage = null; game.ui.updateHud(player, keeper, game.state.nightConfig, false);
     return;

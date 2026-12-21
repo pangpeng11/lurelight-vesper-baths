@@ -16,12 +16,12 @@ const placeLimb = (m, a, b) => { m.position.copy(a).add(b).multiplyScalar(.5); m
 export function createBathsRenderer(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
   renderer.setPixelRatio(min(devicePixelRatio || 1, 2)); renderer.setSize(innerWidth, innerHeight, false);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.46;
-  const scene = new THREE.Scene(); scene.background = new Color(0x2e2b27); scene.fog = new THREE.FogExp2(0x2e2b27, .015);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.27;
+  const scene = new THREE.Scene(); scene.background = new Color(0x161513); scene.fog = new THREE.FogExp2(0x161513, .02);
   const camera = new THREE.PerspectiveCamera(62, innerWidth / max(1, innerHeight), .1, 75); scene.add(camera);
   const tex = buildBathTextures();
-  scene.add(new THREE.HemisphereLight(0xcfc8ba, 0x6b675f, 3.7));
-  const sky = new THREE.DirectionalLight(0xc4beb2, 1.3); sky.position.set(5, 16, 7); scene.add(sky);
+  scene.add(new THREE.HemisphereLight(0xcfc8ba, 0x5c5952, 2.45));
+  const sky = new THREE.DirectionalLight(0xc4beb2, .65); sky.position.set(5, 16, 7); scene.add(sky);
   const spot = new THREE.SpotLight(0xffc35e, 12.8, 36, .46, .65, 1), spotTgt = new Object3D();
   scene.add(spot, spotTgt); spot.target = spotTgt;
   const beam = buildVolumetricBeam(tex.glow); scene.add(beam.group, beam.motes);
@@ -43,9 +43,9 @@ export function createBathsRenderer(canvas) {
   function loadWing(b, cfg) {
     disposeGroup(world);
     const hid = cfg.haunting.id, span = b.size * TILE_SIZE, wy = b.waterY, curbH = wy + .14;
-    scene.fog.density = hid === 'steam_surge' ? .036 : .015;
+    scene.fog.density = hid === 'steam_surge' ? .04 : .02;
     const wt = cfg.wing.wallTint, wLum = ((wt >> 16 & 255) + (wt >> 8 & 255) + (wt & 255)) / 3, wScale = .8 + (wLum - 31) * .024;
-    const wallM = stdM(new Color(0xe6e1d6).multiplyScalar(wScale).getHex(), .5, .1, { map: tex.wall }), pilM = stdM(new Color(0xefe9dd).multiplyScalar(wScale).getHex(), .46, .12, { map: tex.wall });
+    const wallM = stdM(new Color(0xbdb5a6).multiplyScalar(wScale).getHex(), .5, .1, { map: tex.wall }), pilM = stdM(new Color(0xcac2b0).multiplyScalar(wScale).getHex(), .46, .12, { map: tex.wall });
     const curbM = stdM(0x74726e, .62, .1, { map: tex.curb }), pipeM = stdM(0x5c5b59, .48, .45), brassM = stdM(0xc8984c, .36, .65);
     const pm = { locker: stdM(0x4c4b49, .58, .34), dark: stdM(0x343436, .54, .38), wood: stdM(0x5c4c3c, .76, .06), towel: stdM(0xc8c2b4, .9, .03), bottle: stdM(0xdc9e3e, .2, .2, { emissive: 0x4d300b, emissiveIntensity: .45 }), tile: stdM(0x827f78, .5, .1), shoe: stdM(0x342d26, .68, .12), brass: brassM };
     const walls = [], pillars = [], walks = [], lintels = [], pipes = [], rails = [];
@@ -70,9 +70,9 @@ export function createBathsRenderer(canvas) {
     inst(new Box(TILE_SIZE * .72, .055, .055), brassM, rails, (r, d) => d.position.set(r.x, curbH + .62, r.z));
     const shards = []; for (const w of walks) if (w.glass) for (let k = 0; k < 5; k++) shards.push({ x: w.pos.x + cos(k * 1.3) * .7, z: w.pos.z + sin(k * 1.3) * .7, a: k * 1.7 });
     inst(new Cone(.15, .05, 3), stdM(0xdcd7cc, .16, .55, { emissive: 0x423e36 }), shards, (s, d) => { d.position.set(s.x, curbH + .03, s.z); d.rotation.set(.1, s.a, .08); });
-    addM(world, new Pln(span, span), stdM(0xeae6dc, .74, .06, { map: tex.floor }), 0, 0, 0, -HPI);
-    addM(world, new Pln(span, span), stdM(0x45423d, .16, .16, { map: tex.water, transparent: true, opacity: .56 }), 0, wy, 0, -HPI);
-    addM(world, new Pln(span, span), stdM(0x3d3a36, .88, .06), 0, WALL_HEIGHT, 0, HPI);
+    addM(world, new Pln(span, span), stdM(0xa8a294, .74, .06, { map: tex.floor }), 0, 0, 0, -HPI);
+    addM(world, new Pln(span, span), stdM(0x33302b, .16, .16, { map: tex.water, transparent: true, opacity: .62 }), 0, wy, 0, -HPI);
+    addM(world, new Pln(span, span), stdM(0x272522, .88, .06), 0, WALL_HEIGHT, 0, HPI);
     const signMeshes = [];
     for (const prop of b.props || []) { const b = buildAbandonedProp(prop, prop.kind === 'duckboard' ? wy : curbH, pm, tex.sign, tex.clock); if (b.signMesh) signMeshes.push(b.signMesh); world.add(b.grp); }
     const breakers = b.breakers.map((br) => {
@@ -125,14 +125,14 @@ export function createBathsRenderer(canvas) {
     if (esc) {
       camera.position.set(esc.camX, esc.camY, esc.camZ); camera.rotation.order = 'YXZ'; camera.rotation.set(esc.pitch, esc.yaw, 0); camera.updateMatrixWorld();
       lamp.group.visible = beam.group.visible = beam.motes.visible = poolSp.visible = poolRf.visible = false;
-      spot.intensity = 2.6; spot.position.set(esc.camX - .1, esc.camY + .2, esc.camZ); spotTgt.position.set(b.lift.x - .25, 1.5, b.lift.z + 1);
-      poolLt.color.setHex(0xffdf9e); poolLt.intensity = 5.2; poolLt.position.set(b.lift.x + .1, 2, b.lift.z + 2.45);
-      accLt.color.setHex(0xffcf7a); accLt.intensity = 3.8; accLt.position.set(b.lift.x - .55, 1.75, b.lift.z + .15);
-      kr.faceMat.emissiveIntensity = .05; kr.boneMat.emissiveIntensity = .08;
+      spot.intensity = 1.5; spot.position.set(esc.camX - .1, esc.camY + .2, esc.camZ); spotTgt.position.set(b.lift.x - .25, 1.5, b.lift.z + 1);
+      poolLt.color.setHex(0xffdf9e); poolLt.intensity = 3.2; poolLt.position.set(b.lift.x + .1, 2, b.lift.z + 2.45);
+      accLt.color.setHex(0xffcf7a); accLt.intensity = 2.2; accLt.position.set(b.lift.x - .55, 1.75, b.lift.z + .15);
+      kr.faceMat.emissiveIntensity = .02; kr.boneMat.emissiveIntensity = .05;
     } else {
-      kr.faceMat.emissiveIntensity = .55; kr.boneMat.emissiveIntensity = .3;
+      kr.faceMat.emissiveIntensity = .22; kr.boneMat.emissiveIntensity = .16;
       const bob = sin(p.bobPhase) * (p.sprinting ? .05 : .022);
-      camera.position.set(p.x, p.y + bob, p.z); fillLt.position.set(p.x, p.y + .4, p.z); fillLt.intensity = mode === 'play' ? 2.9 : 1.2; camera.rotation.order = 'YXZ'; camera.rotation.set(p.pitch, p.yaw, cos(p.bobPhase * .5) * .01); camera.updateMatrixWorld();
+      camera.position.set(p.x, p.y + bob, p.z); fillLt.position.set(p.x, p.y + .4, p.z); fillLt.intensity = mode === 'play' ? 1.85 : .75; camera.rotation.order = 'YXZ'; camera.rotation.set(p.pitch, p.yaw, cos(p.bobPhase * .5) * .01); camera.updateMatrixWorld();
       lamp.group.visible = mode === 'play'; lamp.group.position.set(.41 + cos(p.bobPhase * .5) * .008, -.29 + abs(bob) * .3, -.56);
       lamp.crank.rotation.z = p.crankAngle; lamp.lensMat.color.setHex(p.lampOn ? cfg.lens.color : 0x2e2d2b); lamp.halo.visible = Boolean(p.lampOn); lamp.group.updateMatrixWorld(true);
       const lp = reg.pools.find((x) => x.id === reg.lampPoolId), lh = p.lampHit; lampOn = Boolean(lp?.active);
@@ -144,7 +144,7 @@ export function createBathsRenderer(canvas) {
       if (lampOn) {
         const endR = max(1.05, min(2.55, Math.tan(cfg.lens.spotAngle) * beamDist * .5)), bm = min(1.15, .75 + br * .22);
         beam.group.position.copy(vTip); beam.group.lookAt(vHit); beam.group.scale.set(endR, endR, beamDist);
-        for (const [m, op] of [[beam.coneMat, mode === 'cover' ? .27 : .31], [beam.planeMat, mode === 'cover' ? .16 : .2]]) { m.uniforms.uColor.value.setHex(cfg.lens.color); m.uniforms.uTime.value = tSec; m.uniforms.uOpacity.value = op * bm; }
+        for (const [m, op] of [[beam.coneMat, mode === 'cover' ? .19 : .36], [beam.planeMat, mode === 'cover' ? .1 : .2]]) { m.uniforms.uColor.value.setHex(cfg.lens.color); m.uniforms.uTime.value = tSec; m.uniforms.uOpacity.value = op * bm; }
         vSide.crossVectors(vDir, Object3D.DEFAULT_UP); if (vSide.lengthSq() < .001) vSide.set(1, 0, 0); else vSide.normalize(); vUp.crossVectors(vSide, vDir).normalize();
         beam.moteData.forEach((md, i) => {
           const t = (md.t + tSec * md.d) % .86 + .08, r = endR * t * md.r, a = md.a + tSec * md.s;
@@ -168,7 +168,7 @@ export function createBathsRenderer(canvas) {
     }
     const dc = esc ? esc.doorClosed : (b.lift.unlocked ? .08 : 1), gap = .63 + (1 - dc) * .9, L = wing.lift;
     L.left.position.x = -gap; L.right.position.x = gap; L.beacon.color.setHex(b.lift.unlocked || esc ? 0xfff0c2 : 0x6b4d22);
-    L.dawnMat.opacity = esc ? .98 : (b.lift.unlocked ? .34 : 0); L.halo.material.opacity = esc ? .5 : (b.lift.unlocked ? .35 : 0);
+    L.dawnMat.opacity = esc ? .78 : (b.lift.unlocked ? .34 : 0); L.halo.material.opacity = esc ? .3 : (b.lift.unlocked ? .35 : 0);
     L.floor.material.opacity = esc ? .5 : (b.lift.unlocked ? .22 : 0); L.rays.visible = Boolean(esc);
     const st = sin(k.stridePhase) * min(1, k.speedNow * .35), showEsc = Boolean(esc?.handInGap);
     kr.root.position.set(k.x, wy - .14, k.z); kr.root.rotation.y = k.yaw; kr.head.rotation.set(.16 - k.reachAmount * .14, k.headYaw || 0, k.headTilt);
@@ -212,7 +212,7 @@ export function createBathsRenderer(canvas) {
 function buildVolumetricBeam(glowTex) {
   const group = new Grp(), frustum = (r0, r1) => { const g = new Cyl(r0, r1, 1, 24, 1, true); g.rotateX(-HPI); g.translate(0, 0, .5); return g; };
   const sMat = (v, f, c, op) => new THREE.ShaderMaterial({ uniforms: { uColor: { value: new Color(c) }, uOpacity: { value: op }, uTime: { value: 0 } }, vertexShader: v, fragmentShader: f, side: DoubleSide, ...ADD });
-  const coneMat = sMat(`varying vec3 vN,vV;varying float vZ,vU;void main(){vZ=position.z;vU=uv.x;vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`, `uniform vec3 uColor;uniform float uOpacity,uTime;varying vec3 vN,vV;varying float vZ,vU;void main(){float e=pow(abs(dot(normalize(vN),normalize(vV))),1.45),a=smoothstep(0.,.08,vZ)*mix(1.,.26,vZ)*smoothstep(1.,.56,vZ);gl_FragColor=vec4(uColor,e*a*(.84+.16*sin(vZ*15.-uTime*1.3+vU*6.283))*uOpacity);}`, 0xffc96b, .27);
+  const coneMat = sMat(`varying vec3 vN,vV;varying float vZ,vU;void main(){vZ=position.z;vU=uv.x;vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`, `uniform vec3 uColor;uniform float uOpacity,uTime;varying vec3 vN,vV;varying float vZ,vU;void main(){float e=.1+.55*pow(1.-abs(dot(normalize(vN),normalize(vV))),1.6),a=smoothstep(0.,.08,vZ)*mix(1.,.1,vZ)*smoothstep(1.,.56,vZ);gl_FragColor=vec4(uColor,e*a*(.84+.16*sin(vZ*15.-uTime*1.3+vU*6.283))*uOpacity);}`, 0xffc96b, .27);
   group.add(new Mesh(frustum(.06, 1), coneMat), new Mesh(frustum(.03, .52), coneMat));
   const planeMat = sMat(`varying float vZ,vX;void main(){vZ=position.z;vX=abs(uv.x*2.-1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, `uniform vec3 uColor;uniform float uOpacity,uTime;varying float vZ,vX;void main(){float c=pow(smoothstep(1.,.02,vX),2.2),a=smoothstep(0.,.07,vZ)*mix(1.,.24,vZ)*smoothstep(1.,.54,vZ);gl_FragColor=vec4(uColor,c*a*(.85+.15*sin(vZ*19.-uTime*1.6+vX*5.))*uOpacity);}`, 0xffcf78, .16);
   for (const rz of [HPI * .5, -HPI * .5]) { const pg = new Pln(2, 1, 1, 1), pos = pg.attributes.position; for (let i = 0; i < pos.count; i++) { const z = pos.getY(i) < 0 ? 1 : 0; pos.setXYZ(i, pos.getX(i) * (z === 0 ? .08 : .92), 0, z); } pg.computeVertexNormals(); addM(group, pg, planeMat, 0, 0, 0, 0, 0, rz); }
@@ -224,7 +224,7 @@ function buildPoolkeeperRig(faceTex) {
   const root = new Grp(), cloakM = stdM(0x2b2825, .9, .04, { flatShading: true });
   const boneMat = stdM(0xe8e1d2, .48, .04, { emissive: 0x5a5348, emissiveIntensity: .3 });
   const escM = stdM(0xd4cbb9, .62, .05, { emissive: 0x1e1b17, emissiveIntensity: .16 });
-  const faceMat = stdM(0xf0eadc, .46, .04, { map: faceTex, emissive: 0xa89a82, emissiveIntensity: .55 });
+  const faceMat = stdM(0xf0eadc, .46, .04, { map: faceTex, emissive: 0x6e6455, emissiveIntensity: .22 });
   const socketM = stdM(0x060607, .95, .02), brassM = stdM(0xc8984c, .36, .65);
   // Tapered, hunched cloak: ragged flared hem, pinched waist, broad uneven shoulders.
   const sg = new Cyl(.15, .5, 2.3, 28, 18, false), sp = sg.attributes.position;
@@ -245,14 +245,14 @@ function buildPoolkeeperRig(faceTex) {
   sphM(head, .31, 18, 14, cloakM, 0, .06, -.13, -.24).scale.set(.96, 1.36, .96);
   addM(head, new Cone(.16, .44, 12), cloakM, 0, .34, -.3, -1.1).scale.set(.9, 1, .8);
   addM(head, new Tor(.235, .036, 10, 20), cloakM, 0, .01, .13).scale.set(.84, 1.28, 1);
-  sphM(head, .205, 18, 16, faceMat, 0, -.01, .07, 0, -HPI).scale.set(.62, 1.34, .74);
-  boxM(head, .25, .055, .07, cloakM, 0, .135, .19, .38);
+  sphM(head, .205, 18, 16, faceMat, 0, -.01, .07, 0, -HPI).scale.set(.54, 1.46, .72);
+  boxM(head, .26, .09, .09, cloakM, 0, .15, .18, .42);
   for (const sx of [-1, 1]) {
-    sphM(head, .052, 12, 12, socketM, sx * .06, .025, .195).scale.set(.62, 1.5, .3);
-    sphM(head, .072, 10, 10, escM, sx * .098, -.11, .13).scale.set(.55, 1.1, .4);
+    sphM(head, .056, 12, 12, socketM, sx * .054, .035, .19).scale.set(.52, 1.95, .3);
+    sphM(head, .072, 10, 10, socketM, sx * .09, -.12, .12).scale.set(.5, 1.25, .38);
   }
   addM(head, new Cone(.115, .32, 10), boneMat, 0, -.32, .09, 0, 0, PI).scale.set(.82, 1, .72);
-  boxM(head, .02, .14, .02, socketM, 0, -.18, .21);
+  boxM(head, .007, .17, .012, socketM, .012, -.19, .205, 0, 0, .06);
   addM(head, new Cone(.29, .68, 12), cloakM, 0, -.3, -.22, -.42).scale.set(1.08, 1, .76);
   root.add(head);
   const arm = (side) => {
@@ -345,11 +345,11 @@ function buildBathTextures() {
   const sign = mk(256, (c, w, h) => { rf(c, 0, 0, w, h, '#232326'); c.strokeStyle = '#dfa03a'; c.lineWidth = 6; c.strokeRect(8, 8, w - 16, h - 16); c.textAlign = 'center'; c.fillStyle = '#f2ece0'; c.font = 'bold 32px monospace'; c.fillText('2.4M DEEP', w / 2, 54); c.fillStyle = '#ebb04a'; c.font = 'bold 17px monospace'; c.fillText('KEEP LIGHT LOW', w / 2, 92); }, 1, 1, 256, 128, true);
   const clock = mk(128, (c) => { c.fillStyle = '#ded8ca'; c.beginPath(); c.arc(64, 64, 61, 0, PI * 2); c.fill(); c.strokeStyle = '#1c1c1e'; c.lineWidth = 4; for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; c.beginPath(); c.moveTo(64 + cos(a) * 44, 64 + sin(a) * 44); c.lineTo(64 + cos(a) * 54, 64 + sin(a) * 54); c.stroke(); } c.beginPath(); c.moveTo(64, 64); c.lineTo(92, 66); c.moveTo(64, 64); c.lineTo(72, 102); c.stroke(); }, 1, 1, 128, 128, true);
   const door = mk(256, (c, s) => { rf(c, 0, 0, s, s, '#38383c'); c.strokeStyle = '#1e1e21'; c.lineWidth = 8; c.strokeRect(18, 18, s - 36, s * .42); c.strokeRect(18, s * .52, s - 36, s * .4); rf(c, 24, 24, s - 48, s * .36, '#4c4c52'); rf(c, 24, s * .55, s - 48, s * .34, '#4c4c52'); c.fillStyle = '#c8984c'; for (let y = 14; y < s; y += 28) { c.beginPath(); c.arc(10, y, 3.2, 0, PI * 2); c.arc(s - 10, y, 3.2, 0, PI * 2); c.fill(); } });
-  const face = mk(256, (c, s) => { rf(c, 0, 0, s, s, stops(c.createRadialGradient(128, 104, 14, 128, 128, 140), [[0, '#f2ecdf'], [.62, '#d8d0bf'], [.86, '#8a8478'], [1, '#4c4842']])); for (const [ex, t] of [[94, -.16], [162, .16]]) { c.fillStyle = stops(c.createRadialGradient(ex, 108, 3, ex, 108, 34), [[0, '#050506'], [.55, 'rgba(10,10,12,.96)'], [1, 'rgba(30,28,26,0)']]); c.beginPath(); c.ellipse(ex, 108, 17, 33, t, 0, PI * 2); c.fill(); } c.strokeStyle = 'rgba(20,19,17,.9)'; c.lineWidth = 3; c.beginPath(); c.moveTo(128, 158); c.lineTo(126, 206); c.moveTo(161, 31); c.lineTo(148, 87); c.lineTo(169, 143); c.lineTo(156, 215); c.stroke(); });
+  const face = mk(256, (c, s) => { rf(c, 0, 0, s, s, stops(c.createRadialGradient(128, 104, 14, 128, 128, 140), [[0, '#d9d1bf'], [.58, '#a89f8c'], [.85, '#5e594f'], [1, '#2e2b26']])); for (const [ex, ey, t] of [[96, 104, -.2], [160, 112, .14]]) { c.fillStyle = stops(c.createRadialGradient(ex, ey, 3, ex, ey, 42), [[0, '#030304'], [.6, 'rgba(6,6,8,.98)'], [1, 'rgba(24,22,20,0)']]); c.beginPath(); c.ellipse(ex, ey, 15, 42, t, 0, PI * 2); c.fill(); } c.strokeStyle = 'rgba(20,19,17,.9)'; c.lineWidth = 3; c.beginPath(); c.moveTo(130, 150); c.lineTo(124, 196); c.lineTo(133, 228); c.moveTo(161, 31); c.lineTo(148, 87); c.lineTo(169, 143); c.lineTo(156, 215); c.stroke(); });
   const glow = mk(128, (c, s) => rf(c, 0, 0, s, s, stops(c.createRadialGradient(64, 64, 2, 64, 64, 64), [[0, 'rgba(255,252,240,1)'], [.28, 'rgba(255,232,178,.8)'], [.62, 'rgba(245,182,78,.24)'], [1, 'rgba(245,175,70,0)']])));
   const refl = mk(128, (c, s) => { c.clearRect(0, 0, s, s); for (let y = 14; y < 114; y += 11) { const dy = abs(y - 64) / 56, a = max(0, 1 - dy * dy) * .45, w = (1 - dy * .45) * 59; rf(c, 64 - w, y, w * 2, 3, stops(c.createLinearGradient(64 - w, y, 64 + w, y), [[0, 'rgba(245,182,78,0)'], [.5, `rgba(255,224,158,${a.toFixed(2)})`], [1, 'rgba(245,182,78,0)']])); } });
   const moth = mk(64, (c, s) => { c.clearRect(0, 0, s, s); c.fillStyle = '#ffe4a6'; c.beginPath(); c.moveTo(32, 28); c.quadraticCurveTo(8, 5, 4, 27); c.quadraticCurveTo(12, 46, 29, 37); c.moveTo(32, 28); c.quadraticCurveTo(56, 5, 60, 27); c.quadraticCurveTo(52, 46, 35, 37); c.fill(); rf(c, 30, 22, 4, 22, '#5c401a'); }, 1, 1, 64, 64, true);
   const ripple = mk(128, (c, s) => { c.clearRect(0, 0, s, s); c.strokeStyle = 'rgba(235,212,164,.52)'; c.lineWidth = 2.6; c.beginPath(); c.arc(64, 64, 54, 0, PI * 2); c.stroke(); });
-  const dawn = mk(256, (c, s) => rf(c, 0, 0, s, s, stops(c.createLinearGradient(0, 0, 0, s), [[0, '#3a3022'], [.32, '#9c7640'], [.68, '#e8bc6a'], [1, '#fcecc2']])), 1, 1, 256, 256, true);
+  const dawn = mk(256, (c, s) => rf(c, 0, 0, s, s, stops(c.createLinearGradient(0, 0, 0, s), [[0, '#241c11'], [.34, '#6e5226'], [.7, '#b98c44'], [1, '#e8cf96']])), 1, 1, 256, 256, true);
   return { wall, floor, curb, water, sign, clock, door, face, glow, refl, moth, ripple, dawn };
 }

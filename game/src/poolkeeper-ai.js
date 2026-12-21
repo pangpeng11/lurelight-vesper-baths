@@ -89,7 +89,7 @@ export function getHonestThreatLine(k, player) {
   if (k.state === S.INVESTIGATE_NOISE) return { text: h.learnedCrank && k.noiseLabel === 'THE CRANK' ? 'IT KNOWS THE CRANK — IT COMES FOR THE SOUND' : `IT HEARD ${k.noiseLabel || 'SOUND'}`, level: 'danger' };
   if (k.state === S.STALK_POOL) {
     const kind = k.targetPoolKind;
-    if (kind === 'lamp_spot') return h.learnedBeam ? { text: 'IT LEARNED YOUR BEAM — IT CUTS TOWARD YOU', level: 'danger' } : { text: 'IT IS WATCHING YOUR POOL', level: 'watch' };
+    if (kind === 'lamp_spot') return h.learnedBeam ? { text: 'IT LEARNED YOUR BEAM — CUTS TO YOU', level: 'danger' } : { text: 'IT IS WATCHING YOUR POOL', level: 'watch' };
     if (kind === 'flare') return h.learnedFlare ? { text: 'IT LEARNED YOUR FLARES — CHECKS, THEN SWEEPS', level: 'danger' } : { text: 'LURED TO YOUR FLARE — WALK DARK', level: 'lured' };
     if (kind === 'emergency' || kind === 'breaker_restored') return { text: 'PINNED TO FIXED LIGHT', level: 'lured' };
     if (kind === 'lift_lamp') return { text: 'DRAWN TO THE SERVICE LIFT', level: 'watch' };
