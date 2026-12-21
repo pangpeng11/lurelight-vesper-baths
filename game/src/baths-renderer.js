@@ -135,17 +135,17 @@ export function createBathsRenderer(canvas) {
       // Cover sits a touch brighter so the room reads behind the masthead;
       // death lifts the shadows so the room survives behind the card.
       // Play keeps the darker grade the cone needs.
-      hemi.intensity = mode === 'death' ? 2.7 : mode === 'cover' ? 1.95 : 1.38;
-      renderer.toneMappingExposure = mode === 'death' ? 1.38 : mode === 'cover' ? 1.27 : 1.16;
+      hemi.intensity = mode === 'death' ? 2.7 : mode === 'cover' ? 1.05 : 1.38;
+      renderer.toneMappingExposure = mode === 'death' ? 1.38 : mode === 'cover' ? 1.2 : 1.16;
       const bob = sin(p.bobPhase) * (p.sprinting ? .05 : .022);
-      camera.position.set(p.x, p.y + bob, p.z); fillLt.position.set(p.x, p.y + .4, p.z); fillLt.intensity = mode === 'play' ? .65 : mode === 'death' ? 2.2 : mode === 'cover' ? .8 : .5; camera.rotation.order = 'YXZ'; camera.rotation.set(p.pitch, p.yaw, cos(p.bobPhase * .5) * .01); camera.updateMatrixWorld();
-      lamp.group.visible = mode === 'play'; lamp.group.position.set(.41 + cos(p.bobPhase * .5) * .008, -.29 + abs(bob) * .3, -.56);
+      camera.position.set(p.x, p.y + bob, p.z); fillLt.position.set(p.x, p.y + .4, p.z); fillLt.intensity = mode === 'play' ? .65 : mode === 'death' ? 2.2 : mode === 'cover' ? .18 : .5; camera.rotation.order = 'YXZ'; camera.rotation.set(p.pitch, p.yaw, cos(p.bobPhase * .5) * .01); camera.updateMatrixWorld();
+      lamp.group.visible = mode === 'play' || mode === 'cover'; lamp.group.position.set(.41 + cos(p.bobPhase * .5) * .008, -.29 + abs(bob) * .3, -.56);
       lamp.crank.rotation.z = p.crankAngle; lamp.lensMat.color.setHex(p.lampOn ? cfg.lens.color : 0x2e2d2b); lamp.halo.visible = Boolean(p.lampOn); lamp.group.updateMatrixWorld(true);
       const lp = reg.pools.find((x) => x.id === reg.lampPoolId), lh = p.lampHit; lampOn = Boolean(lp?.active);
       const br = lampOn ? (lp.effectiveBrightness ?? lp.brightness) : 0;
-      vTip.set(mode === 'play' ? 0 : -.66, mode === 'play' ? .01 : -.44, mode === 'play' ? -.19 : -.42).applyMatrix4(mode === 'play' ? lamp.group.matrixWorld : camera.matrixWorld);
+      vTip.set(mode === 'play' || mode === 'cover' ? 0 : -.66, mode === 'play' || mode === 'cover' ? .01 : -.44, mode === 'play' || mode === 'cover' ? -.19 : -.42).applyMatrix4(mode === 'play' || mode === 'cover' ? lamp.group.matrixWorld : camera.matrixWorld);
       vHit.set(lh.x, lh.y, lh.z); vDir.subVectors(vHit, vTip); beamDist = max(.6, vDir.length()); vDir.divideScalar(beamDist);
-      spot.position.copy(vTip); spotTgt.position.copy(vHit); spot.color.setHex(cfg.lens.color); spot.angle = cfg.lens.spotAngle; spot.distance = cfg.lens.throwDist * 1.65; spot.intensity = lampOn ? 17.5 * min(1.5, br * .88) : 0;
+      spot.position.copy(vTip); spotTgt.position.copy(vHit); spot.color.setHex(cfg.lens.color); spot.angle = cfg.lens.spotAngle; spot.penumbra = mode === 'cover' ? .05 : .32; spot.distance = cfg.lens.throwDist * 1.65; spot.intensity = lampOn ? 17.5 * min(1.5, br * .88) : 0;
       beam.group.visible = beam.motes.visible = lampOn;
       if (lampOn) {
         const endR = max(1.05, min(2.55, Math.tan(cfg.lens.spotAngle) * beamDist * .5)), bm = min(1.15, .75 + br * .22);

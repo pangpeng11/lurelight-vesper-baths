@@ -76,15 +76,16 @@ export function stagePillarShot(shotId, game, selectedOverride = null) {
       ['sign', w.x - 1.44, w.z + 2.25, -PI * .5], ['clock', w.x - 1.44, w.z + 2.25, -PI * .5],
     ])];
     game.renderer.loadWing(baths, game.state.nightConfig);
-    Object.assign(player, { x: cam.x - .52, y: 1.65, z: cam.z + 1.25, yaw: -.36, pitch: -.02, lampOn: true, battery: 88, sanity: 86, flares: 1 });
+    Object.assign(player, { x: cam.x - .52, y: 1.65, z: cam.z + 1.25, pitch: -.02, lampOn: true, battery: 88, sanity: 86, flares: 1 });
+    player.yaw = atan2(-(poolX - player.x), -(poolZ - player.z));
     player.stats.flaresThrown = 2;
     teachHabits(game, { flares: 2, beams: 2, cranks: 1 });
     player.lampHit = { x: poolX, y: 1.72, z: poolZ, dist: 7.7, hitSurface: 'wall', nx: -1, ny: 0, nz: 0 };
     updateLampPool(registry, player.lampHit, 2.0, 4.3, 0xffc662, true);
-    const kx = poolX - 2.05, kz = poolZ + 1.35;
-    const flareX = kx - 2.1, flareZ = kz + .4;
-    spawnFlarePool(registry, flareX, baths.waterY + .12, flareZ, 14);
-    Object.assign(keeper, { x: kx, z: kz, yaw: atan2(player.x - kx, player.z - kz) + .62, headYaw: -.42, state: POOLKEEPER_STATES.STALK_POOL, targetPoolKind: POOL_KINDS.FLARE, reachAmount: 1, headTilt: .18 });
+    // One hard pool on the far wall; keeper half-hidden at its dark edge,
+    // body near-black, mask and one reaching hand caught by the rim.
+    const kx = poolX - 1.25, kz = poolZ + 2.0;
+    Object.assign(keeper, { x: kx, z: kz, yaw: atan2(player.x - kx, player.z - kz) + .55, headYaw: -.35, state: POOLKEEPER_STATES.STALK_POOL, targetPoolKind: POOL_KINDS.LAMP_SPOT, reachAmount: 1, headTilt: .18 });
     honest(keeper, player);
     game.setMode('cover'); game.state.escapeStage = null; game.ui.updateCoverReadout(player, keeper);
     return;
