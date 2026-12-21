@@ -20,9 +20,9 @@ export function createBathsRenderer(canvas) {
   const scene = new THREE.Scene(); scene.background = new Color(0x161513); scene.fog = new THREE.FogExp2(0x161513, .02);
   const camera = new THREE.PerspectiveCamera(62, innerWidth / max(1, innerHeight), .1, 75); scene.add(camera);
   const tex = buildBathTextures();
-  const hemi = new THREE.HemisphereLight(0xcfc8ba, 0x5c5952, 2.45); scene.add(hemi);
-  const sky = new THREE.DirectionalLight(0xc4beb2, .65); sky.position.set(5, 16, 7); scene.add(sky);
-  const spot = new THREE.SpotLight(0xffc35e, 12.8, 36, .46, .65, 1), spotTgt = new Object3D();
+  const hemi = new THREE.HemisphereLight(0xcfc8ba, 0x5c5952, 1.1); scene.add(hemi);
+  const sky = new THREE.DirectionalLight(0xc4beb2, .28); sky.position.set(5, 16, 7); scene.add(sky);
+  const spot = new THREE.SpotLight(0xffc35e, 17, 36, .46, .32, 1), spotTgt = new Object3D();
   scene.add(spot, spotTgt); spot.target = spotTgt;
   const beam = buildVolumetricBeam(tex.glow); scene.add(beam.group, beam.motes);
   const lamp = buildDynamoLamp(tex.glow); camera.add(lamp.group);
@@ -123,29 +123,29 @@ export function createBathsRenderer(canvas) {
     for (const sm of wing.signMeshes) sm.scale.x = p.mirroredSigns ? -1 : 1;
     let lampOn = false, beamDist = 8;
     if (esc) {
-      hemi.intensity = 2.45; renderer.toneMappingExposure = 1.27;
+      hemi.intensity = 2.0; renderer.toneMappingExposure = 1.22;
       camera.position.set(esc.camX, esc.camY, esc.camZ); camera.rotation.order = 'YXZ'; camera.rotation.set(esc.pitch, esc.yaw, 0); camera.updateMatrixWorld();
       lamp.group.visible = beam.group.visible = beam.motes.visible = poolSp.visible = poolRf.visible = false;
       spot.intensity = 1.5; spot.position.set(esc.camX - .1, esc.camY + .2, esc.camZ); spotTgt.position.set(b.lift.x - .25, 1.5, b.lift.z + 1);
       poolLt.color.setHex(0xffdf9e); poolLt.intensity = 3.2; poolLt.position.set(b.lift.x + .1, 2, b.lift.z + 2.45);
       accLt.color.setHex(0xffcf7a); accLt.intensity = 2.2; accLt.position.set(b.lift.x - .55, 1.75, b.lift.z + .15);
-      kr.faceMat.emissiveIntensity = .02; kr.boneMat.emissiveIntensity = .05;
+      kr.faceMat.emissiveIntensity = .1; kr.boneMat.emissiveIntensity = .16;
     } else {
       kr.faceMat.emissiveIntensity = .13; kr.boneMat.emissiveIntensity = .1;
       // Cover sits a touch brighter so the room reads behind the masthead;
       // death lifts the shadows so the room survives behind the card.
       // Play keeps the darker grade the cone needs.
-      hemi.intensity = mode === 'death' ? 4.7 : mode === 'cover' ? 3.75 : 2.45;
-      renderer.toneMappingExposure = mode === 'death' ? 1.55 : mode === 'cover' ? 1.41 : 1.27;
+      hemi.intensity = mode === 'death' ? 2.7 : mode === 'cover' ? 1.95 : 1.38;
+      renderer.toneMappingExposure = mode === 'death' ? 1.38 : mode === 'cover' ? 1.27 : 1.16;
       const bob = sin(p.bobPhase) * (p.sprinting ? .05 : .022);
-      camera.position.set(p.x, p.y + bob, p.z); fillLt.position.set(p.x, p.y + .4, p.z); fillLt.intensity = mode === 'play' ? 1.85 : mode === 'death' ? 4.0 : mode === 'cover' ? 1.35 : .75; camera.rotation.order = 'YXZ'; camera.rotation.set(p.pitch, p.yaw, cos(p.bobPhase * .5) * .01); camera.updateMatrixWorld();
+      camera.position.set(p.x, p.y + bob, p.z); fillLt.position.set(p.x, p.y + .4, p.z); fillLt.intensity = mode === 'play' ? .65 : mode === 'death' ? 2.2 : mode === 'cover' ? .8 : .5; camera.rotation.order = 'YXZ'; camera.rotation.set(p.pitch, p.yaw, cos(p.bobPhase * .5) * .01); camera.updateMatrixWorld();
       lamp.group.visible = mode === 'play'; lamp.group.position.set(.41 + cos(p.bobPhase * .5) * .008, -.29 + abs(bob) * .3, -.56);
       lamp.crank.rotation.z = p.crankAngle; lamp.lensMat.color.setHex(p.lampOn ? cfg.lens.color : 0x2e2d2b); lamp.halo.visible = Boolean(p.lampOn); lamp.group.updateMatrixWorld(true);
       const lp = reg.pools.find((x) => x.id === reg.lampPoolId), lh = p.lampHit; lampOn = Boolean(lp?.active);
       const br = lampOn ? (lp.effectiveBrightness ?? lp.brightness) : 0;
       vTip.set(mode === 'play' ? 0 : -.66, mode === 'play' ? .01 : -.44, mode === 'play' ? -.19 : -.42).applyMatrix4(mode === 'play' ? lamp.group.matrixWorld : camera.matrixWorld);
       vHit.set(lh.x, lh.y, lh.z); vDir.subVectors(vHit, vTip); beamDist = max(.6, vDir.length()); vDir.divideScalar(beamDist);
-      spot.position.copy(vTip); spotTgt.position.copy(vHit); spot.color.setHex(cfg.lens.color); spot.angle = cfg.lens.spotAngle; spot.distance = cfg.lens.throwDist * 1.65; spot.intensity = lampOn ? 12.8 * min(1.5, br * .88) : 0;
+      spot.position.copy(vTip); spotTgt.position.copy(vHit); spot.color.setHex(cfg.lens.color); spot.angle = cfg.lens.spotAngle; spot.distance = cfg.lens.throwDist * 1.65; spot.intensity = lampOn ? 17.5 * min(1.5, br * .88) : 0;
       beam.group.visible = beam.motes.visible = lampOn;
       if (lampOn) {
         const endR = max(1.05, min(2.55, Math.tan(cfg.lens.spotAngle) * beamDist * .5)), bm = min(1.15, .75 + br * .22);
@@ -159,7 +159,7 @@ export function createBathsRenderer(canvas) {
         });
         beam.motes.instanceMatrix.needsUpdate = true;
       }
-      poolLt.color.setHex(cfg.lens.color); poolLt.intensity = lampOn ? 6.4 * br : 0; poolLt.position.set(lh.x + (lh.nx || 0) * .42, lh.y + (lh.ny || 0) * .25, lh.z + (lh.nz || 0) * .42);
+      poolLt.color.setHex(cfg.lens.color); poolLt.intensity = lampOn ? 8.6 * br : 0; poolLt.position.set(lh.x + (lh.nx || 0) * .42, lh.y + (lh.ny || 0) * .25, lh.z + (lh.nz || 0) * .42);
       poolSp.visible = poolRf.visible = lampOn;
       if (lampOn) {
         const s = (lp.effectiveRadius ?? 3.8) * 1.14, rs = (lp.effectiveRadius ?? 4) * 1.35 / 5.4;

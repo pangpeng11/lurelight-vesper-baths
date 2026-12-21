@@ -111,15 +111,15 @@ export function stagePillarShot(shotId, game, selectedOverride = null) {
     // It stands half-seen at the doorway's left jamb, in profile, reaching
     // across the cone toward the lit pool beyond it, while the player is
     // about to cut the beam and walk dark past it.
-    const poolX = rw.x - 1.42, poolZ = rw.z + 1.15, kx = arch.x - 1.18, kz = arch.z + .82;
+    const poolX = rw.x - 1.42, poolZ = rw.z + 1.15, kx = arch.x - .55, kz = arch.z + 1.75;
     Object.assign(player, { x: cam.x - .55, y: 1.64, z: cam.z - .45, pitch: -.04, lampOn: true, battery: 61, sanity: 68, composure: 80, flares: 1, promptText: 'CUT THE BEAM — WALK DARK' });
     player.yaw = atan2(-(poolX - player.x), -(poolZ - player.z));
-    teachHabits(game, { flares: 2, beams: 2, cranks: 2 });
+    teachHabits(game, { flares: 2, beams: 1, cranks: 2 });
     earnCounters(game, 2, 3);
     player.stats.poolsUsedAsBait = keeper.luredCount;
     player.lampHit = { x: poolX, y: 1.6, z: poolZ, dist: 7.1, hitSurface: 'wall', nx: -1, ny: 0, nz: 0 };
     updateLampPool(registry, player.lampHit, 2.0, 4.3, 0xffc662, true);
-    Object.assign(keeper, { x: kx, z: kz, yaw: atan2(poolX - kx, poolZ - kz), headYaw: -.42, state: POOLKEEPER_STATES.STALK_POOL, targetPoolKind: POOL_KINDS.LAMP_SPOT, reachAmount: 1, headTilt: .16 });
+    Object.assign(keeper, { x: kx, z: kz, yaw: atan2(poolX - kx, poolZ - kz), headYaw: .08, state: POOLKEEPER_STATES.STALK_POOL, targetPoolKind: POOL_KINDS.LAMP_SPOT, reachAmount: .72, headTilt: .1 });
     honest(keeper, player);
     game.setMode('play'); game.state.escapeStage = null; game.ui.updateHud(player, keeper, game.state.nightConfig, false);
     return;
@@ -142,7 +142,7 @@ export function stagePillarShot(shotId, game, selectedOverride = null) {
     updateLampPool(registry, player.lampHit, .75, 4.3, 0xffc662, true);
     keeper.x = player.x + .9; keeper.z = player.z;
     stepPoolkeeper(keeper, .05, createLightPoolRegistry(), player, baths, game.state.nightConfig);
-    const kx = cam.x + 2.72, kz = cam.z - 2.45;
+    const kx = cam.x + 2.35, kz = cam.z - 1.75;
     Object.assign(keeper, { x: kx, z: kz, yaw: atan2(player.x - kx, player.z - kz), headYaw: .3, state: POOLKEEPER_STATES.LUNGE_PLAYER, reachAmount: .6, headTilt: -.18 });
     honest(keeper, player);
     game.state.escapeStage = null;

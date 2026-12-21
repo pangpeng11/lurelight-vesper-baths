@@ -58,8 +58,8 @@ export function createLurelightGame() {
   function triggerEscape() {
     const p = st.player, { x: lx, z: lz } = st.baths.lift; p.escaped = true;
     const earnedNow = recordNightOutcome(store, st.nightConfig.nightIndex, { escaped: true, ...p.stats });
-    Object.assign(st.keeper, { x: lx + .02, z: lz + 1.88, yaw: PI - .34, reachAmount: .88, headTilt: .16 });
-    st.escapeStage = { camX: lx - .68, camY: 1.62, camZ: lz - 1.38, yaw: PI - .22, pitch: .02, doorClosed: .64, handInGap: true };
+    Object.assign(st.keeper, { x: lx + .38, z: lz + 3.15, yaw: PI - .2, reachAmount: .55, headTilt: .16 });
+    st.escapeStage = { camX: lx - .3, camY: 1.62, camZ: lz - 1.65, yaw: PI - .1, pitch: .02, doorClosed: .93, handInGap: false };
     setMode('escape'); ui.renderEscape(p, st.nightConfig, earnedNow, st.keeper);
   }
   const toggleMute = () => {
