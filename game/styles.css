@@ -112,3 +112,16 @@ button:hover{transform:translateY(-1px)}
 .stat-key{font-size:12px;font-weight:800;letter-spacing:.11em;color:var(--as)}
 .stat-num{font-size:28px;font-weight:900;margin-top:2px}
 .summary-actions{margin-top:12px}
+.ledger-strip{margin-top:10px;padding:9px 13px;background:rgba(56,41,19,.94);border:1.5px solid var(--am);font-size:13.5px;font-weight:700;line-height:1.45;color:var(--as)}
+.ledger-strip-head{font-size:15.5px;font-weight:900;letter-spacing:.07em;color:var(--ht)}
+.ledger-strip-stamps{color:var(--am);font-weight:900;letter-spacing:.04em}
+.death-card{padding:18px 24px;background:rgba(36,34,37,.95)}
+.death-card .death-title{font-size:54px}
+.death-card .learned-recap{margin-bottom:9px;padding:8px 12px}
+.death-card .summary-grid{margin-bottom:9px}
+.death-card .stat-cell{padding:7px 11px}
+.death-card .summary-actions{margin-top:10px}
+#escape-overlay .summary-card{padding:18px 24px}
+#escape-overlay .escape-title{font-size:72px}
+#escape-overlay .summary-grid{margin-bottom:9px}
+#escape-overlay .stat-cell{padding:7px 11px}

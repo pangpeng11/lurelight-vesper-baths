@@ -92,8 +92,15 @@ export function createNightLedgerUI(handlers) {
   };
   const routeTrace = (player) => player.stats.routeTrail?.length
     ? `<p class="route-trace">ROUTE · ${player.stats.routeTrail.join(' → ')}</p>` : '';
+  // The matrix as a system, on the end cards: this night's five axes named,
+  // its place in the full ledger, and the stamps this run actually earned.
+  const ledgerStrip = (cfg, stamps) => {
+    const d = MATRIX_DIMENSIONS, got = [['escape', 'ESCAPE'], ['untouched', 'UNTOUCHED'], ['allMoths', 'ALL MOTHS']].filter(([k]) => stamps.has(k)).map(([, l]) => `★ ${l}`);
+    return `<div class="ledger-strip"><div class="ledger-strip-head">NIGHT LEDGER · #${String(cfg.nightNumber).padStart(4, '0')} OF ${d.totalNights.toLocaleString('en-US')} · ${d.wings}×${d.hauntings}×${d.lenses}×${d.floods}×${d.temperaments}</div><div>${cfg.wing.name} · ${cfg.haunting.name} · ${cfg.lens.name} · ${cfg.flood.name} · ${cfg.temperament.name}</div><div class="ledger-strip-stamps">${got.length ? `STAMPS: ${got.join(' · ')}` : 'NO STAMP — THE PAGE STAYS BLANK'} · ${d.totalStamps.toLocaleString('en-US')} IN LEDGER</div></div>`;
+  };
   const renderDeath = (player, cfg, keeper) => {
-    screens.death.innerHTML = `<div class="summary-card death-card"><p class="summary-kicker">NIGHT ${fmtNight(cfg.nightNumber)} · ${cfg.wing.name.toUpperCase()}</p><h2 class="death-title">${player.causeOfDeath || 'TAKEN IN THE LIGHT'}</h2><p class="summary-sub">Paint the far wall, cut the beam, and never teach it the same trick twice.</p>${learnedRecap(keeper)}${summaryGrid(player.stats)}${routeTrace(player)}<div class="summary-actions">${btn('btn-death-retry', 'btn-primary', 'TRY NIGHT AGAIN')}${btn('btn-death-ledger', 'btn-secondary', 'NIGHT LEDGER')}</div><p class="cover-controls">WASD MOVE · F LAMP · Q FLARE · R CRANK (LOUD) · E INTERACT</p></div>`;
+    els.sanityVeil.style.opacity = '0'; els.damageFlash.style.opacity = '0';
+    screens.death.innerHTML = `<div class="summary-card death-card"><p class="summary-kicker">NIGHT ${fmtNight(cfg.nightNumber)} · ${cfg.wing.name.toUpperCase()}</p><h2 class="death-title">${player.causeOfDeath || 'TAKEN IN THE LIGHT'}</h2><p class="summary-sub">Paint the far wall, cut the beam, and never teach it the same trick twice.</p>${learnedRecap(keeper)}${summaryGrid(player.stats)}${routeTrace(player)}${ledgerStrip(cfg, new Set())}<div class="summary-actions">${btn('btn-death-retry', 'btn-primary', 'TRY NIGHT AGAIN')}${btn('btn-death-ledger', 'btn-secondary', 'NIGHT LEDGER')}</div><p class="cover-controls">WASD MOVE · F LAMP · Q FLARE · R CRANK (LOUD) · E INTERACT</p></div>`;
     bind(screens.death, { '#btn-death-retry': () => handlers.onRestartNight?.(), '#btn-death-ledger': () => handlers.onOpenLedger?.() });
     els.srStatus.textContent = `Death: ${player.causeOfDeath}`;
   };
@@ -101,7 +108,7 @@ export function createNightLedgerUI(handlers) {
     const st = new Set(['escape', ...(earnedNow || [])]);
     if (player.stats.damageTaken <= 0) st.add('untouched');
     if (player.stats.mothsCollected >= player.stats.mothsTotal) st.add('allMoths');
-    screens.escape.innerHTML = `<div class="summary-card"><p class="summary-kicker">SERVICE LIFT · NIGHT ${fmtNight(cfg.nightNumber)}</p><h2 class="escape-title">ESCAPED</h2><p class="summary-sub">${cfg.wing.code} ${cfg.wing.name} · ${cfg.haunting.name} · ${cfg.lens.name}</p>${stampsRow(st, ' style="margin-bottom:12px;"')}${learnedRecap(keeper)}${summaryGrid(player.stats)}${routeTrace(player)}<div class="summary-actions">${btn('btn-escape-next', 'btn-primary', 'NEXT NIGHT')}${btn('btn-escape-ledger', 'btn-secondary', 'NIGHT LEDGER')}${btn('btn-escape-replay', 'btn-secondary', 'REPLAY WING')}</div></div>`;
+    screens.escape.innerHTML = `<div class="summary-card"><p class="summary-kicker">SERVICE LIFT · NIGHT ${fmtNight(cfg.nightNumber)}</p><h2 class="escape-title">ESCAPED</h2><p class="summary-sub">${cfg.wing.code} ${cfg.wing.name} · ${cfg.haunting.name} · ${cfg.lens.name}</p>${stampsRow(st, ' style="margin-bottom:12px;"')}${learnedRecap(keeper)}${summaryGrid(player.stats)}${routeTrace(player)}${ledgerStrip(cfg, st)}<div class="summary-actions">${btn('btn-escape-next', 'btn-primary', 'NEXT NIGHT')}${btn('btn-escape-ledger', 'btn-secondary', 'NIGHT LEDGER')}${btn('btn-escape-replay', 'btn-secondary', 'REPLAY WING')}</div></div>`;
     bind(screens.escape, { '#btn-escape-next': () => handlers.onNextNight?.(), '#btn-escape-ledger': () => handlers.onOpenLedger?.(), '#btn-escape-replay': () => handlers.onRestartNight?.() });
     els.srStatus.textContent = `Escaped ${cfg.wing.name}`;
   };

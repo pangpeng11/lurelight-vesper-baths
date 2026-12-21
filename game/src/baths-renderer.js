@@ -20,7 +20,7 @@ export function createBathsRenderer(canvas) {
   const scene = new THREE.Scene(); scene.background = new Color(0x161513); scene.fog = new THREE.FogExp2(0x161513, .02);
   const camera = new THREE.PerspectiveCamera(62, innerWidth / max(1, innerHeight), .1, 75); scene.add(camera);
   const tex = buildBathTextures();
-  scene.add(new THREE.HemisphereLight(0xcfc8ba, 0x5c5952, 2.45));
+  const hemi = new THREE.HemisphereLight(0xcfc8ba, 0x5c5952, 2.45); scene.add(hemi);
   const sky = new THREE.DirectionalLight(0xc4beb2, .65); sky.position.set(5, 16, 7); scene.add(sky);
   const spot = new THREE.SpotLight(0xffc35e, 12.8, 36, .46, .65, 1), spotTgt = new Object3D();
   scene.add(spot, spotTgt); spot.target = spotTgt;
@@ -123,6 +123,7 @@ export function createBathsRenderer(canvas) {
     for (const sm of wing.signMeshes) sm.scale.x = p.mirroredSigns ? -1 : 1;
     let lampOn = false, beamDist = 8;
     if (esc) {
+      hemi.intensity = 2.45; renderer.toneMappingExposure = 1.27;
       camera.position.set(esc.camX, esc.camY, esc.camZ); camera.rotation.order = 'YXZ'; camera.rotation.set(esc.pitch, esc.yaw, 0); camera.updateMatrixWorld();
       lamp.group.visible = beam.group.visible = beam.motes.visible = poolSp.visible = poolRf.visible = false;
       spot.intensity = 1.5; spot.position.set(esc.camX - .1, esc.camY + .2, esc.camZ); spotTgt.position.set(b.lift.x - .25, 1.5, b.lift.z + 1);
@@ -130,9 +131,14 @@ export function createBathsRenderer(canvas) {
       accLt.color.setHex(0xffcf7a); accLt.intensity = 2.2; accLt.position.set(b.lift.x - .55, 1.75, b.lift.z + .15);
       kr.faceMat.emissiveIntensity = .02; kr.boneMat.emissiveIntensity = .05;
     } else {
-      kr.faceMat.emissiveIntensity = .22; kr.boneMat.emissiveIntensity = .16;
+      kr.faceMat.emissiveIntensity = .13; kr.boneMat.emissiveIntensity = .1;
+      // Cover sits a touch brighter so the room reads behind the masthead;
+      // death lifts the shadows so the room survives behind the card.
+      // Play keeps the darker grade the cone needs.
+      hemi.intensity = mode === 'death' ? 4.7 : mode === 'cover' ? 3.75 : 2.45;
+      renderer.toneMappingExposure = mode === 'death' ? 1.55 : mode === 'cover' ? 1.41 : 1.27;
       const bob = sin(p.bobPhase) * (p.sprinting ? .05 : .022);
-      camera.position.set(p.x, p.y + bob, p.z); fillLt.position.set(p.x, p.y + .4, p.z); fillLt.intensity = mode === 'play' ? 1.85 : .75; camera.rotation.order = 'YXZ'; camera.rotation.set(p.pitch, p.yaw, cos(p.bobPhase * .5) * .01); camera.updateMatrixWorld();
+      camera.position.set(p.x, p.y + bob, p.z); fillLt.position.set(p.x, p.y + .4, p.z); fillLt.intensity = mode === 'play' ? 1.85 : mode === 'death' ? 4.0 : mode === 'cover' ? 1.35 : .75; camera.rotation.order = 'YXZ'; camera.rotation.set(p.pitch, p.yaw, cos(p.bobPhase * .5) * .01); camera.updateMatrixWorld();
       lamp.group.visible = mode === 'play'; lamp.group.position.set(.41 + cos(p.bobPhase * .5) * .008, -.29 + abs(bob) * .3, -.56);
       lamp.crank.rotation.z = p.crankAngle; lamp.lensMat.color.setHex(p.lampOn ? cfg.lens.color : 0x2e2d2b); lamp.halo.visible = Boolean(p.lampOn); lamp.group.updateMatrixWorld(true);
       const lp = reg.pools.find((x) => x.id === reg.lampPoolId), lh = p.lampHit; lampOn = Boolean(lp?.active);
@@ -224,7 +230,7 @@ function buildPoolkeeperRig(faceTex) {
   const root = new Grp(), cloakM = stdM(0x2b2825, .9, .04, { flatShading: true });
   const boneMat = stdM(0xe8e1d2, .48, .04, { emissive: 0x5a5348, emissiveIntensity: .3 });
   const escM = stdM(0xd4cbb9, .62, .05, { emissive: 0x1e1b17, emissiveIntensity: .16 });
-  const faceMat = stdM(0xf0eadc, .46, .04, { map: faceTex, emissive: 0x6e6455, emissiveIntensity: .22 });
+  const faceMat = stdM(0xdfd6c2, .52, .04, { map: faceTex, emissive: 0x554c3e, emissiveIntensity: .13 });
   const socketM = stdM(0x060607, .95, .02), brassM = stdM(0xc8984c, .36, .65);
   // Tapered, hunched cloak: ragged flared hem, pinched waist, broad uneven shoulders.
   const sg = new Cyl(.15, .5, 2.3, 28, 18, false), sp = sg.attributes.position;
@@ -248,8 +254,8 @@ function buildPoolkeeperRig(faceTex) {
   sphM(head, .205, 18, 16, faceMat, 0, -.01, .07, 0, -HPI).scale.set(.54, 1.46, .72);
   boxM(head, .26, .09, .09, cloakM, 0, .15, .18, .42);
   for (const sx of [-1, 1]) {
-    sphM(head, .056, 12, 12, socketM, sx * .054, .035, .19).scale.set(.52, 1.95, .3);
-    sphM(head, .072, 10, 10, socketM, sx * .09, -.12, .12).scale.set(.5, 1.25, .38);
+    sphM(head, .056, 12, 12, socketM, sx * .054, sx > 0 ? .02 : .045, .19).scale.set(.44, 2.2, .3);
+    sphM(head, .072, 10, 10, socketM, sx * .09, -.12, .12).scale.set(.44, 1.4, .38);
   }
   addM(head, new Cone(.115, .32, 10), boneMat, 0, -.32, .09, 0, 0, PI).scale.set(.82, 1, .72);
   boxM(head, .007, .17, .012, socketM, .012, -.19, .205, 0, 0, .06);
@@ -345,7 +351,7 @@ function buildBathTextures() {
   const sign = mk(256, (c, w, h) => { rf(c, 0, 0, w, h, '#232326'); c.strokeStyle = '#dfa03a'; c.lineWidth = 6; c.strokeRect(8, 8, w - 16, h - 16); c.textAlign = 'center'; c.fillStyle = '#f2ece0'; c.font = 'bold 32px monospace'; c.fillText('2.4M DEEP', w / 2, 54); c.fillStyle = '#ebb04a'; c.font = 'bold 17px monospace'; c.fillText('KEEP LIGHT LOW', w / 2, 92); }, 1, 1, 256, 128, true);
   const clock = mk(128, (c) => { c.fillStyle = '#ded8ca'; c.beginPath(); c.arc(64, 64, 61, 0, PI * 2); c.fill(); c.strokeStyle = '#1c1c1e'; c.lineWidth = 4; for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; c.beginPath(); c.moveTo(64 + cos(a) * 44, 64 + sin(a) * 44); c.lineTo(64 + cos(a) * 54, 64 + sin(a) * 54); c.stroke(); } c.beginPath(); c.moveTo(64, 64); c.lineTo(92, 66); c.moveTo(64, 64); c.lineTo(72, 102); c.stroke(); }, 1, 1, 128, 128, true);
   const door = mk(256, (c, s) => { rf(c, 0, 0, s, s, '#38383c'); c.strokeStyle = '#1e1e21'; c.lineWidth = 8; c.strokeRect(18, 18, s - 36, s * .42); c.strokeRect(18, s * .52, s - 36, s * .4); rf(c, 24, 24, s - 48, s * .36, '#4c4c52'); rf(c, 24, s * .55, s - 48, s * .34, '#4c4c52'); c.fillStyle = '#c8984c'; for (let y = 14; y < s; y += 28) { c.beginPath(); c.arc(10, y, 3.2, 0, PI * 2); c.arc(s - 10, y, 3.2, 0, PI * 2); c.fill(); } });
-  const face = mk(256, (c, s) => { rf(c, 0, 0, s, s, stops(c.createRadialGradient(128, 104, 14, 128, 128, 140), [[0, '#d9d1bf'], [.58, '#a89f8c'], [.85, '#5e594f'], [1, '#2e2b26']])); for (const [ex, ey, t] of [[96, 104, -.2], [160, 112, .14]]) { c.fillStyle = stops(c.createRadialGradient(ex, ey, 3, ex, ey, 42), [[0, '#030304'], [.6, 'rgba(6,6,8,.98)'], [1, 'rgba(24,22,20,0)']]); c.beginPath(); c.ellipse(ex, ey, 15, 42, t, 0, PI * 2); c.fill(); } c.strokeStyle = 'rgba(20,19,17,.9)'; c.lineWidth = 3; c.beginPath(); c.moveTo(130, 150); c.lineTo(124, 196); c.lineTo(133, 228); c.moveTo(161, 31); c.lineTo(148, 87); c.lineTo(169, 143); c.lineTo(156, 215); c.stroke(); });
+  const face = mk(256, (c, s) => { rf(c, 0, 0, s, s, stops(c.createRadialGradient(128, 104, 14, 128, 128, 140), [[0, '#c4b99f'], [.58, '#8d8471'], [.85, '#4c473e'], [1, '#24221d']])); for (const [ex, ey, t] of [[96, 100, -.2], [160, 114, .14]]) { c.fillStyle = stops(c.createRadialGradient(ex, ey, 3, ex, ey, 46), [[0, '#030304'], [.62, 'rgba(6,6,8,.98)'], [1, 'rgba(24,22,20,0)']]); c.beginPath(); c.ellipse(ex, ey, 14, 47, t, 0, PI * 2); c.fill(); } c.strokeStyle = 'rgba(20,19,17,.9)'; c.lineWidth = 3; c.beginPath(); c.moveTo(130, 150); c.lineTo(124, 196); c.lineTo(133, 228); c.moveTo(161, 31); c.lineTo(148, 87); c.lineTo(169, 143); c.lineTo(156, 215); c.stroke(); });
   const glow = mk(128, (c, s) => rf(c, 0, 0, s, s, stops(c.createRadialGradient(64, 64, 2, 64, 64, 64), [[0, 'rgba(255,252,240,1)'], [.28, 'rgba(255,232,178,.8)'], [.62, 'rgba(245,182,78,.24)'], [1, 'rgba(245,175,70,0)']])));
   const refl = mk(128, (c, s) => { c.clearRect(0, 0, s, s); for (let y = 14; y < 114; y += 11) { const dy = abs(y - 64) / 56, a = max(0, 1 - dy * dy) * .45, w = (1 - dy * .45) * 59; rf(c, 64 - w, y, w * 2, 3, stops(c.createLinearGradient(64 - w, y, 64 + w, y), [[0, 'rgba(245,182,78,0)'], [.5, `rgba(255,224,158,${a.toFixed(2)})`], [1, 'rgba(245,182,78,0)']])); } });
   const moth = mk(64, (c, s) => { c.clearRect(0, 0, s, s); c.fillStyle = '#ffe4a6'; c.beginPath(); c.moveTo(32, 28); c.quadraticCurveTo(8, 5, 4, 27); c.quadraticCurveTo(12, 46, 29, 37); c.moveTo(32, 28); c.quadraticCurveTo(56, 5, 60, 27); c.quadraticCurveTo(52, 46, 35, 37); c.fill(); rf(c, 30, 22, 4, 22, '#5c401a'); }, 1, 1, 64, 64, true);
