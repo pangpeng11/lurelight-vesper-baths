@@ -1,13 +1,14 @@
-// night-ledger-ui.js — HUD state readout, 7,776-night matrix ledger, lamp bench & run summaries.
+// night-ledger-ui.js — HUD, 7,776-night ledger, lamp bench, summaries.
 import { WINGS, HAUNTINGS, LAMP_LENSES, FLOOD_LEVELS, TEMPERAMENTS, BENCH_UPGRADES, MATRIX_DIMENSIONS, buildNightConfig, countEarnedStamps } from './night-matrix.js';
-const fmtTime = (s) => `${String(Math.floor(Math.max(0, s) / 60)).padStart(2, '0')}:${String(Math.floor(Math.max(0, s)) % 60).padStart(2, '0')}`;
+const { floor, max, round } = Math;
+const fmtTime = (s) => `${String(floor(max(0, s) / 60)).padStart(2, '0')}:${String(floor(max(0, s)) % 60).padStart(2, '0')}`;
 const fmtNight = (n) => `#${String(n).padStart(4, '0')} / ${MATRIX_DIMENSIONS.totalNights.toLocaleString('en-US')}`;
 const btn = (id, cls, txt) => `<button type="button" class="${cls}" id="${id}">${txt}</button>`;
 const stampsRow = (set, mb = '') => `<div class="stamp-row"${mb}>${[['escape', 'ESCAPE'], ['untouched', 'UNTOUCHED'], ['allMoths', 'ALL MOTHS']].map(([k, l]) => `<div class="stamp-pill ${set.has(k) ? 'earned' : ''}">${set.has(k) ? '★ ' : ''}${l}</div>`).join('')}</div>`;
 export function createNightLedgerUI(handlers) {
   const $ = (id) => document.getElementById(id);
   const screens = { cover: $('cover-overlay'), hud: $('hud-overlay'), ledger: $('ledger-overlay'), pause: $('pause-overlay'), death: $('death-overlay'), escape: $('escape-overlay') };
-  const els = Object.fromEntries([['sanityVeil', 'sanity-veil'], ['damageFlash', 'damage-flash'], ['wingName', 'hud-wing-name'], ['nightMeta', 'hud-night-meta'], ['threatLine', 'hud-threat-line'], ['breakers', 'hud-breakers'], ['moths', 'hud-moths'], ['audioTag', 'hud-audio-tag'], ['crosshair', 'hud-crosshair'], ['whisper', 'hud-whisper'], ['prompt', 'hud-prompt'], ['barBattery', 'bar-battery'], ['valBattery', 'val-battery'], ['barSanity', 'bar-sanity'], ['valSanity', 'val-sanity'], ['barComposure', 'bar-composure'], ['valComposure', 'val-composure'], ['flares', 'hud-flares'], ['stance', 'hud-stance'], ['srStatus', 'sr-status'], ['crState', 'cr-state'], ['crBat', 'cr-bat'], ['crBatV', 'cr-bat-v'], ['crSan', 'cr-san'], ['crSanV', 'cr-san-v'], ['crMeta', 'cr-meta'], ['crHabits', 'cr-habits'], ['habits', 'hud-habits']].map(([k, id]) => [k, $(id)]));
+  const els = Object.fromEntries('sanityVeil:sanity-veil damageFlash:damage-flash wingName:hud-wing-name nightMeta:hud-night-meta threatLine:hud-threat-line breakers:hud-breakers moths:hud-moths audioTag:hud-audio-tag crosshair:hud-crosshair whisper:hud-whisper prompt:hud-prompt barBattery:bar-battery valBattery:val-battery barSanity:bar-sanity valSanity:val-sanity barComposure:bar-composure valComposure:val-composure flares:hud-flares stance:hud-stance srStatus:sr-status crState:cr-state crBat:cr-bat crBatV:cr-bat-v crSan:cr-san crSanV:cr-san-v crMeta:cr-meta crHabits:cr-habits habits:hud-habits'.split(' ').map((e) => { const [k, id] = e.split(':'); return [k, $(id)]; }));
   $('btn-enter-baths')?.addEventListener('click', () => handlers.onStartNight?.());
   $('btn-open-ledger')?.addEventListener('click', () => handlers.onOpenLedger?.());
   const bind = (root, map) => Object.entries(map).forEach(([sel, fn]) => root.querySelector(sel)?.addEventListener('click', fn));
@@ -15,8 +16,8 @@ export function createNightLedgerUI(handlers) {
   const setBar = (b, v, pct) => { b.style.width = `${pct}%`; v.textContent = `${pct}%`; };
   const updateCoverReadout = (p, k) => {
     if (!els.crBat || !p) return;
-    setBar(els.crBat, els.crBatV, Math.round((p.battery / p.maxBattery) * 100));
-    setBar(els.crSan, els.crSanV, Math.round(p.sanity));
+    setBar(els.crBat, els.crBatV, round((p.battery / p.maxBattery) * 100));
+    setBar(els.crSan, els.crSanV, round(p.sanity));
     if (els.crState && k) els.crState.textContent = k.honestState || 'IT IS WATCHING YOUR POOL';
     if (els.crMeta) els.crMeta.textContent = `FLARES ${p.flares} · BREAKERS ${p.stats.breakersRestored}/${p.stats.breakersTotal}`;
     if (els.crHabits) els.crHabits.textContent = k?.habitsLine || '';
@@ -30,15 +31,15 @@ export function createNightLedgerUI(handlers) {
     els.breakers.textContent = `BREAKERS ${s.breakersRestored}/${s.breakersTotal}`;
     els.moths.textContent = `MOTHS ${s.mothsCollected}/${s.mothsTotal}`;
     els.audioTag.textContent = muted ? '[M] MUTED' : '[M] SOUND ON';
-    setBar(els.barBattery, els.valBattery, Math.round((p.battery / p.maxBattery) * 100));
-    setBar(els.barSanity, els.valSanity, Math.round(p.sanity));
-    setBar(els.barComposure, els.valComposure, Math.round(p.composure));
-    els.flares.textContent = `FLARES: ${'●'.repeat(p.flares)}${'○'.repeat(Math.max(0, p.maxFlares - p.flares))} [Q]`;
-    const st = p.cranking && p.battery >= p.maxBattery - 0.01 ? 'BATTERY FULL' : p.cranking ? 'CRANKING (LOUD)' : p.crouching ? 'CROUCH (QUIET)' : p.sprinting ? 'SPRINT (LOUD)' : 'WALK';
+    setBar(els.barBattery, els.valBattery, round((p.battery / p.maxBattery) * 100));
+    setBar(els.barSanity, els.valSanity, round(p.sanity));
+    setBar(els.barComposure, els.valComposure, round(p.composure));
+    els.flares.textContent = `FLARES: ${'●'.repeat(p.flares)}${'○'.repeat(max(0, p.maxFlares - p.flares))} [Q]`;
+    const st = p.cranking && p.battery >= p.maxBattery - .01 ? 'BATTERY FULL' : p.cranking ? 'CRANKING (LOUD)' : p.crouching ? 'CROUCH (QUIET)' : p.sprinting ? 'SPRINT (LOUD)' : 'WALK';
     els.stance.textContent = `${st} · ${p.lampOn ? 'LAMP ON [F]' : 'DARK [F]'} · [R] CRANK`;
     els.prompt.textContent = p.promptText; els.crosshair.classList.toggle('interactable', Boolean(p.interactTarget));
     els.whisper.textContent = p.activeWhisper || ''; els.whisper.style.opacity = p.activeWhisper ? '0.82' : '0';
-    els.sanityVeil.style.opacity = String((Math.max(0, (55 - p.sanity) / 55) * 0.92).toFixed(2));
+    els.sanityVeil.style.opacity = String((max(0, (55 - p.sanity) / 55) * .92).toFixed(2));
     els.damageFlash.style.opacity = String(p.damageFlash.toFixed(2));
   };
   const renderLedger = (store, seedSalt = 0) => {
@@ -58,7 +59,7 @@ export function createNightLedgerUI(handlers) {
           ${axis('LAMP LENS', 'lens', LAMP_LENSES, cfg.params.lens, (l) => l.name)}
           ${axis('FLOOD LEVEL', 'flood', FLOOD_LEVELS, cfg.params.flood, (f) => f.name)}
           ${axis('TEMPERAMENT', 'temperament', TEMPERAMENTS, cfg.params.temperament, (t) => t.name)}
-          <div class="axis-desc"><div><strong>${cfg.wing.code} ${cfg.wing.name}:</strong> ${cfg.wing.desc}</div><div><strong>${cfg.haunting.name}:</strong> ${cfg.haunting.rule}</div><div><strong>${cfg.lens.name}:</strong> ${cfg.lens.tradeoff}</div><div><strong>${cfg.flood.name}:</strong> ${cfg.flood.depth}m deep · wading ×${cfg.flood.speedMult}</div><div><strong>${cfg.temperament.name}:</strong> ${cfg.temperament.desc}</div><div class="axis-learn"><strong>IT LEARNS:</strong> repeat a lure and it answers differently — flares checked, then your dark swept; beam lures cut toward you; cranks teach it the sound.</div></div>
+          <div class="axis-desc"><div><strong>${cfg.wing.code} ${cfg.wing.name}:</strong> ${cfg.wing.desc}</div><div><strong>${cfg.haunting.name}:</strong> ${cfg.haunting.rule}</div><div><strong>${cfg.lens.name}:</strong> ${cfg.lens.tradeoff}</div><div><strong>${cfg.flood.name}:</strong> ${cfg.flood.depth}m deep · wading ×${cfg.flood.speedMult}</div><div><strong>${cfg.temperament.name}:</strong> ${cfg.temperament.desc}</div><div class="axis-learn"><strong>IT LEARNS:</strong> repeat a lure and it answers differently.</div></div>
         </div>
         <div class="bench-col">
           <div class="bench-header"><span>NIGHT #${cfg.nightNumber} STAMPS</span><span>3 / NIGHT</span></div>

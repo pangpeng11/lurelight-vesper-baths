@@ -143,6 +143,21 @@ test('crank at full battery: no noise, no sanity drain', () => {
   assert.equal(p.stats.cranksUsed, 0);
 });
 
+test('walk-dark prompt near keeper and smoothed look remainder decays', () => {
+  const c = cfg(), baths = generateVesperWing(c);
+  const p = createKeeperPlayer(c, { equippedUpgrades: [] }, baths.playerSpawn);
+  p.lampOn = false;
+  const keeperStub = { x: p.x + 5, z: p.z, state: 'SWEEP_DARK', targetPoolKind: null };
+  const inp = { keys: new Set(), lookDx: 100, lookDy: 0 };
+  const yaw0 = p.yaw;
+  stepPlayer(p, inp, 0.016, baths, createLightPoolRegistry(), keeperStub, c, null, {});
+  assert.equal(p.promptText, 'WALK DARK — [R] CRANK CALLS IT BACK');
+  assert.ok(Math.abs(yaw0 - p.yaw) > 0.1 && Math.abs(yaw0 - p.yaw) < 0.23, 'first step applies most, not all, of the look delta');
+  for (let i = 0; i < 30; i++) stepPlayer(p, inp, 0.016, baths, createLightPoolRegistry(), keeperStub, c, null, {});
+  assert.equal(inp.lookDx, 0);
+  assert.ok(Math.abs((yaw0 - p.yaw) - 100 * 0.0023) < 0.01, 'total look preserved after smoothing');
+});
+
 test('clock and duckboard spawn procedurally; valves stand on walkable tiles', () => {
   const kinds = new Set();
   for (let wing = 0; wing < 9; wing++) for (let salt = 0; salt < 4; salt++) {
